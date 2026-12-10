@@ -216,3 +216,4 @@ main:focus,main:focus-visible{outline:none}
  #treePrices table{font-size:.85rem}
 }
 @media(prefers-reduced-motion:reduce){.xm-track,.xm-snow{animation:none}}
+.xm-photo{background:#fff}
