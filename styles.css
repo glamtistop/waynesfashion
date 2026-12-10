@@ -217,3 +217,32 @@ main:focus,main:focus-visible{outline:none}
 }
 @media(prefers-reduced-motion:reduce){.xm-track,.xm-snow{animation:none}}
 .xm-photo{background:#fff}
+/* --- readable "Wayne's Fashion" name (header + homepage) --- */
+.script{color:#fff;text-shadow:0 2px 0 var(--red),0 0 1px #000;letter-spacing:.5px}
+.block{color:var(--gold);-webkit-text-stroke:0;text-shadow:2px 2px 0 #000;letter-spacing:1.5px}
+#logoText .script{font-size:1.9rem;line-height:1}
+#logoText .block{font-size:1.7rem;line-height:1}
+.hero .script{font-size:clamp(3.4rem,14vw,6rem);line-height:1.15;text-shadow:0 3px 0 var(--red),0 0 2px #000}
+.hero .block{font-size:clamp(3rem,12vw,5.2rem);letter-spacing:4px;text-shadow:3px 3px 0 var(--red)}
+/* --- homepage buttons --- */
+.home-cta{display:flex;flex-direction:column;gap:14px;align-items:center;margin:24px auto 6px;max-width:440px}
+.btn.big{width:100%;font-size:clamp(1.25rem,5vw,1.5rem);font-weight:900;letter-spacing:.5px;padding:18px 20px;border-radius:14px;text-transform:uppercase;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+/* --- shop page (Print Queen-style list + request form) --- */
+.shop-head{text-align:center;padding:26px 14px;border:3px solid var(--gold);border-radius:var(--r);background:radial-gradient(circle at top,#2a2a2a,#0b0b0b);margin-bottom:18px}
+.shop-head h1{font-family:Anton,sans-serif;font-size:clamp(2.2rem,8vw,3.2rem);margin:.15em 0}
+.shop-head p{max-width:640px;margin:6px auto 14px;color:#e8e8e8}
+.shop-list{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:26px}
+.shop-item{background:var(--panel);border:2px solid #333;border-top:6px solid var(--c,var(--gold));border-radius:16px;padding:16px;display:flex;flex-direction:column;text-align:center}
+.shop-item h2{font-family:Anton,sans-serif;font-size:1.6rem;margin:0 0 4px}
+.shop-sub{font-weight:700;color:var(--gold);margin:0 0 6px}
+.shop-item .note{flex:1;margin:4px 0 8px}
+.shop-tag{font-weight:800;margin:4px 0 8px}
+.shop-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.req-wrap{scroll-margin-top:90px;margin-top:10px}
+.req-title{font-family:Anton,sans-serif;font-size:clamp(2rem,7vw,2.8rem);text-align:center;margin:.1em 0}
+.req-wrap>.xm-kicker{display:block;text-align:center}
+.req-intro{text-align:center;max-width:640px;margin:0 auto 12px;color:#e8e8e8}
+.req-form{border:3px solid var(--gold);border-radius:18px}
+.req-form h3{color:var(--gold);font-family:Anton,sans-serif;font-size:1.4rem;margin-top:18px}
+.quote-note .ok{margin-top:8px}
+@media(max-width:600px){#logoText .script{font-size:1.6rem}#logoText .block{font-size:1.4rem}.shop-btns .btn{flex:1 1 100%}}
