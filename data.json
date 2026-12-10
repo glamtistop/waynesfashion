@@ -13,7 +13,8 @@
     "heroText": "Custom screen printing, sportswear, casual clothing, music gear and accessories — serving Altadena since 1978.",
     "announcement": "🎄 Fresh Christmas trees are here! Order online for local pickup or delivery.",
     "orderEndpoint": "",
-    "adminPassword": "wayne1978"
+    "adminPassword": "wayne1978",
+    "quoteEmail": "printqueen3d@gmail.com"
   },
   "categories": [
     {
@@ -25,7 +26,18 @@
       "showInNav": true,
       "products": [],
       "seoTitle": "Custom Screen Printing in Altadena & Pasadena | T-Shirts & Hoodies | Wayne's Fashion",
-      "seoDescription": "Custom screen printing in Altadena, CA — your design on shirts, hoodies and team gear, plus 3-D printing. Small and bulk orders for events, schools and businesses. Request a quote from Wayne's Fashion."
+      "seoDescription": "Custom screen printing in Altadena, CA — your design on shirts, hoodies and team gear, plus 3-D printing. Small and bulk orders for events, schools and businesses. Request a quote from Wayne's Fashion.",
+      "quote": true
+    },
+    {
+      "id": "custom-uv-3d-prints",
+      "title": "Custom UV & 3D Prints",
+      "color": "#7b1fa2",
+      "subtitle": "Full-color UV printing • 3D printed gifts, signs & keychains",
+      "description": "Logos, names and photos UV printed in full color, plus custom 3D prints for gifts, businesses and events. Send a photo or design for a quote.",
+      "showInNav": true,
+      "quote": true,
+      "products": []
     },
     {
       "id": "sportswear",
@@ -265,6 +277,8 @@
   },
   "inquiry": {
     "title": "Request an Item or Quote",
-    "intro": "Can't find it on the site? Tell us what you're looking for — a size, color, team, brand, custom print or bulk order — and we'll reply with price and availability."
+    "intro": "Can't find it? Tell us what you're looking for — a size, color, team, brand, custom print or bulk order — and we'll reply with price and availability. For screen printing and custom UV/3D prints, attach a photo for a free quote.",
+    "shopTitle": "What We Carry",
+    "shopIntro": "Custom screen printing, sportswear, casual clothing, music gear, accessories and custom UV & 3D prints. Browse below or request exactly what you need."
   }
 }
