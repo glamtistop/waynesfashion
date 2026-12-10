@@ -54,10 +54,11 @@ textarea{min-height:90px}
 .choices{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .choice{position:relative}
 .choice input{position:absolute;opacity:0;width:1px;height:1px}
-.choice span{display:block;border:2px solid #444;border-radius:12px;padding:12px;cursor:pointer;height:100%;background:#151515}
+.choice>span{display:block;border:2px solid #444;border-radius:12px;padding:12px;cursor:pointer;height:100%;background:#151515}
 .choice input:checked+span{border-color:var(--gold);background:#2a2410;box-shadow:0 0 0 2px var(--gold) inset}
 .choice input:focus-visible+span{outline:2px solid #fff}
 .choice b{display:block}
+.choice .note,.choice .price{display:block}
 .summary{position:sticky;bottom:0;background:#0b0b0b;border-top:3px solid var(--gold);padding:12px;border-radius:12px 12px 0 0;margin-top:16px}
 .total{font-family:Anton;font-size:1.6rem;color:var(--gold)}
 .note{color:var(--muted);font-size:.9rem}
@@ -108,3 +109,78 @@ select{appearance:auto}
 main:focus,main:focus-visible{outline:none}
 .nav a{padding:8px 9px;font-size:.88rem;white-space:nowrap}
 @media(max-width:1250px){.menu-btn{display:inline-flex}.nav{display:none;width:100%;flex-direction:column;max-height:75vh;overflow-y:auto}.nav.open{display:flex}.nav a{justify-content:flex-start;padding:12px;border-bottom:1px solid #222;font-size:1rem}}
+#treePrices table{width:100%;border-collapse:collapse;margin:8px 0 4px}
+#treePrices th,#treePrices td{border-bottom:1px solid #333;padding:8px 6px;text-align:left}
+#treePrices td:not(:first-child),#treePrices th:not(:first-child){white-space:nowrap}
+@media(max-width:480px){#treePrices table{font-size:.85rem}}
+#treePrices th{color:var(--gold)}
+#treePrices ul{margin:6px 0 0;padding-left:20px;line-height:1.7}
+/* --- Christmas tree page (Print Queen-style layout, site colors) --- */
+.xm{text-align:center}
+.xm h2{font-size:clamp(2rem,6.5vw,3rem)}
+.xm h3{font-size:clamp(1.35rem,4.2vw,1.6rem)}
+.xm p{font-size:1rem}
+.xm-ticker{overflow:hidden;background:#1b5e20;border:2px solid var(--gold);border-radius:999px;margin:0 0 18px;white-space:nowrap}
+.xm-track{display:inline-flex;gap:14px;padding:9px 0;animation:xm-scroll 38s linear infinite;font-weight:800;font-size:.9rem;letter-spacing:.5px;text-transform:uppercase}
+.xm-track i{color:var(--gold);font-style:normal}
+@keyframes xm-scroll{to{transform:translateX(-50%)}}
+.xm-hero{position:relative;overflow:hidden;border:3px solid var(--gold);border-radius:22px;padding:34px 18px 26px;background:radial-gradient(ellipse at top,#1b5e20 0%,#0f2e12 45%,#0b0b0b 100%);box-shadow:0 0 0 2px #000,0 0 30px rgba(242,201,76,.3)}
+.xm-hero>*{position:relative;z-index:1}
+.xm-snow{position:absolute!important;inset:0;z-index:0!important;pointer-events:none;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 90px 120px,#fff,transparent),radial-gradient(1.5px 1.5px at 160px 60px,#fff,transparent),radial-gradient(2.5px 2.5px at 230px 170px,#fff,transparent),radial-gradient(1.5px 1.5px at 300px 90px,#fff,transparent);background-size:320px 220px;opacity:.55;animation:xm-snow 14s linear infinite}
+@keyframes xm-snow{to{background-position:60px 220px}}
+.xm-eyebrow,.xm-kicker{display:inline-block;font-weight:800;letter-spacing:2px;text-transform:uppercase;font-size:.8rem;color:var(--gold);margin:0 0 4px}
+.xm-eyebrow{background:var(--red);color:#fff;border:2px solid #fff;border-radius:999px;padding:5px 14px}
+.xm-hero h1{font-size:clamp(2.6rem,11vw,4.6rem);margin:.25em 0;text-shadow:3px 3px 0 var(--red)}
+.xm-lead,.xm-sub{max-width:640px;margin:0 auto 14px;color:#e8e8e8}
+.xm-cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+.xm-cta .btn{min-width:170px}
+.xm-hero-img{width:min(100%,440px);margin:10px auto 0;border-radius:18px;background:#fff;padding:10px;border:3px solid var(--gold)}
+.xm-chips{list-style:none;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0;margin:16px 0 0}
+.xm-chips li{background:#0b0b0b;border:1px solid var(--gold);border-radius:999px;padding:6px 12px;font-weight:700;font-size:.85rem}
+.xm-sec{margin:44px auto;max-width:1000px;scroll-margin-top:90px}
+.xm-types{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:18px}
+.xm-type{background:var(--panel);border:2px solid #333;border-radius:20px;padding:14px 14px 18px;display:flex;flex-direction:column;align-items:center;transition:transform .15s,border-color .15s}
+.xm-type:hover{transform:translateY(-3px);border-color:var(--gold)}
+.xm-photo{width:100%;aspect-ratio:4/5;background:#fff;border-radius:14px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;margin-bottom:10px}
+.xm-photo img{max-height:100%;width:auto;object-fit:contain}
+.xm-ph{font-size:4rem;align-self:center}
+.xm-from{margin:0;font-size:1.05rem}.xm-from b{color:var(--gold);font-size:1.35rem}
+.xm-size{margin:2px 0;color:#fff;font-weight:700}
+.xm-desc{color:var(--muted);font-size:.95rem!important;flex:1}
+.xm-type .btn{width:100%;margin-top:8px}
+.xm-door{background:linear-gradient(180deg,#1b1b1b,#111);border:3px solid var(--red);border-radius:22px;padding:28px 16px}
+.xm-truck{width:min(100%,420px);margin:6px auto 14px;background:#fff;border-radius:16px;padding:8px}
+.xm-two,.xm-why{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:14px}
+.xm-card{background:var(--panel);border:2px solid var(--gold);border-radius:18px;padding:20px 16px}
+.xm-card h3{margin-top:4px}
+.xm-card p{margin:.4em 0;color:#e8e8e8;font-size:.95rem!important}
+.xm-icon{font-size:2rem}
+.xm-big{font-family:Anton,sans-serif;font-size:1.8rem!important;color:var(--gold)!important;margin:0!important}
+.xm-flock{display:grid;gap:18px;align-items:center;grid-template-columns:1fr;background:radial-gradient(circle at top,#2a2a2a,#0b0b0b);border:3px solid var(--gold);border-radius:22px;padding:24px 16px}
+.xm-flock img{width:min(60%,220px);margin:0 auto;background:#fff;border-radius:16px;padding:8px}
+@media(min-width:760px){.xm-flock{grid-template-columns:260px 1fr;text-align:left}.xm-flock .xm-sub{margin-left:0}}
+.xm-steps{list-style:none;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:16px}
+.xm-steps li{background:var(--panel);border:2px solid var(--gold);border-radius:18px;padding:18px 14px}
+.xm-steps b{display:flex;width:42px;height:42px;margin:0 auto 6px;border-radius:50%;background:var(--red);align-items:center;justify-content:center;font-family:Anton;font-size:1.3rem}
+.xm-steps p{color:var(--muted);margin:.3em 0;font-size:.95rem!important}
+.xm-faq{max-width:720px;margin:16px auto 0;text-align:left}
+.xm-faq details{background:var(--panel);border:1px solid #333;border-radius:14px;margin:10px 0;padding:0 16px}
+.xm-faq summary{cursor:pointer;font-weight:800;font-size:1.1rem;padding:16px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.xm-faq summary::-webkit-details-marker{display:none}
+.xm-faq summary::after{content:"+";color:var(--gold);font-size:1.4rem;line-height:1}
+.xm-faq details[open] summary::after{content:"−"}
+.xm-faq p{color:#ddd;margin:0 0 16px;font-size:.95rem!important}
+.xm-contact{margin-top:20px;font-weight:700;font-size:1.1rem!important}
+.xm #treePrices{text-align:center;border:3px solid var(--gold);border-radius:22px;padding:22px 14px}
+.xm #treePrices th,.xm #treePrices td{text-align:center}
+.xm #treePrices ul{list-style:none;padding:0}
+.xm-form{text-align:left;border:3px solid var(--gold);border-radius:22px;margin-top:16px}
+.xm-form h3{text-align:center;color:var(--gold)}
+.xm-form .choice>span{text-align:center}
+.xm-form .choice b{font-size:1.1rem}
+.xm-thumb{height:110px;width:auto;margin:0 auto 6px;background:#fff;border-radius:10px;padding:4px}
+@media(max-width:480px){.xm-hero{padding:26px 12px 20px}.xm-cta .btn{flex:1 1 100%}.xm-sec{margin:34px auto}.xm .choices{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){.xm-track,.xm-snow{animation:none}}
+.xm-card .xm-big{font-family:Anton,sans-serif;font-size:2rem!important;color:var(--gold)!important;margin:2px 0 6px!important}
+.xm-form .choices{grid-template-columns:repeat(auto-fit,minmax(150px,190px));justify-content:center}
+@media(max-width:480px){.xm-photo{aspect-ratio:auto;height:260px}.xm .xm-form .choices{grid-template-columns:1fr 1fr}}

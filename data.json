@@ -11,7 +11,7 @@
     "hours": "Mon–Sat 10am–7pm • Sun 11am–5pm",
     "logo": "",
     "heroText": "Custom screen printing, sportswear, casual clothing, music gear and accessories — serving Altadena since 1978.",
-    "announcement": "🎄 Christmas Tree Lot opens December 1 — order online for pickup or delivery!",
+    "announcement": "🎄 Fresh Christmas trees are here! Order online for local pickup or delivery.",
     "orderEndpoint": "",
     "adminPassword": "wayne1978"
   },
@@ -108,57 +108,82 @@
   "trees": {
     "enabled": true,
     "openDate": "2026-12-01",
-    "intro": "Fresh Christmas trees at Wayne's Fashion! Pick your tree, choose pickup, local delivery or California shipping, and pay online. Orders must be placed at least 24 hours in advance.",
+    "intro": "Premium hand-selected Noble, Nordmann and Douglas firs from table-top to 10 ft. Order online, then pick up at our Altadena lot or let us bring Christmas to your doorstep.",
     "types": [
       {
         "name": "Noble Fir",
-        "description": "Strong branches, long-lasting, great for heavy ornaments.",
-        "image": ""
-      },
-      {
-        "name": "Douglas Fir",
-        "description": "Classic full shape with a sweet scent.",
-        "image": ""
+        "description": "Strong, sturdy branches that hold heavy ornaments. Long-lasting, with table-top sizes available.",
+        "image": "/images/trees/noble-fir.webp"
       },
       {
         "name": "Nordmann Fir",
-        "description": "Soft, glossy needles that hold well.",
-        "image": ""
+        "description": "Soft, glossy dark-green needles that hold well all season. A full, elegant shape.",
+        "image": "/images/trees/nordmann-fir.webp"
       },
       {
-        "name": "Grand Fir",
-        "description": "Citrus fragrance, soft needles.",
-        "image": ""
+        "name": "Douglas Fir",
+        "description": "The classic full Christmas tree with a sweet, fresh scent. Great value for tall trees.",
+        "image": "/images/trees/douglas-fir.webp"
       }
     ],
     "heights": [
       {
+        "label": "3–4 ft (Table Top)",
+        "standPrice": "10",
+        "prices": {
+          "Noble Fir": "35"
+        }
+      },
+      {
         "label": "4–5 ft",
-        "prices": {}
+        "standPrice": "10",
+        "prices": {
+          "Noble Fir": "55",
+          "Nordmann Fir": "65"
+        }
       },
       {
         "label": "5–6 ft",
-        "prices": {}
+        "standPrice": "10",
+        "prices": {
+          "Noble Fir": "85",
+          "Nordmann Fir": "95",
+          "Douglas Fir": "60"
+        }
       },
       {
         "label": "6–7 ft",
-        "prices": {}
+        "standPrice": "15",
+        "prices": {
+          "Noble Fir": "110",
+          "Nordmann Fir": "120",
+          "Douglas Fir": "80"
+        }
       },
       {
         "label": "7–8 ft",
-        "prices": {}
-      },
-      {
-        "label": "8–9 ft",
-        "prices": {}
+        "standPrice": "15",
+        "prices": {
+          "Noble Fir": "150",
+          "Nordmann Fir": "160",
+          "Douglas Fir": "95"
+        }
       },
       {
         "label": "9–10 ft",
-        "prices": {}
+        "standPrice": "15",
+        "prices": {
+          "Douglas Fir": "120"
+        }
       }
     ],
-    "standPrice": "",
-    "standInstallPrice": ""
+    "standPrice": "15",
+    "standInstallPrice": "",
+    "waterBowlPrice": "5",
+    "flockPrice": "50",
+    "heroImage": "/images/trees/decorated.webp",
+    "truckImage": "/images/trees/truck.webp",
+    "flockImage": "/images/trees/flocked.webp"
   },
   "fulfillment": {
     "pickupEnabled": true,
