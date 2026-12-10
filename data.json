@@ -112,53 +112,75 @@
     "types": [
       {
         "name": "Noble Fir",
-        "description": "Strong branches, long-lasting, great for heavy ornaments.",
-        "image": ""
-      },
-      {
-        "name": "Douglas Fir",
-        "description": "Classic full shape with a sweet scent.",
+        "description": "Strong branches, long-lasting, great for heavy ornaments. Table-top sizes available.",
         "image": ""
       },
       {
         "name": "Nordmann Fir",
-        "description": "Soft, glossy needles that hold well.",
+        "description": "Soft, glossy needles that hold well. Starts at 4–5 ft.",
         "image": ""
       },
       {
-        "name": "Grand Fir",
-        "description": "Citrus fragrance, soft needles.",
+        "name": "Douglas Fir",
+        "description": "Classic full shape with a sweet scent. Starts at 5–6 ft.",
         "image": ""
       }
     ],
     "heights": [
       {
+        "label": "3–4 ft (Table Top)",
+        "standPrice": "10",
+        "prices": {
+          "Noble Fir": "35"
+        }
+      },
+      {
         "label": "4–5 ft",
-        "prices": {}
+        "standPrice": "10",
+        "prices": {
+          "Noble Fir": "55",
+          "Nordmann Fir": "65"
+        }
       },
       {
         "label": "5–6 ft",
-        "prices": {}
+        "standPrice": "10",
+        "prices": {
+          "Noble Fir": "85",
+          "Nordmann Fir": "95",
+          "Douglas Fir": "60"
+        }
       },
       {
         "label": "6–7 ft",
-        "prices": {}
+        "standPrice": "15",
+        "prices": {
+          "Noble Fir": "110",
+          "Nordmann Fir": "120",
+          "Douglas Fir": "80"
+        }
       },
       {
         "label": "7–8 ft",
-        "prices": {}
-      },
-      {
-        "label": "8–9 ft",
-        "prices": {}
+        "standPrice": "15",
+        "prices": {
+          "Noble Fir": "150",
+          "Nordmann Fir": "160",
+          "Douglas Fir": "95"
+        }
       },
       {
         "label": "9–10 ft",
-        "prices": {}
+        "standPrice": "15",
+        "prices": {
+          "Douglas Fir": "120"
+        }
       }
     ],
-    "standPrice": "",
-    "standInstallPrice": ""
+    "standPrice": "15",
+    "standInstallPrice": "",
+    "waterBowlPrice": "5",
+    "flockPrice": "50"
   },
   "fulfillment": {
     "pickupEnabled": true,

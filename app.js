@@ -146,32 +146,63 @@ function trees() {
     <h3>3. Tree stand</h3>
     <div class="choices">
       <label class="choice"><input type="radio" name="stand" value="none" checked><span><b>No stand</b><span class="note">Tree only</span></span></label>
-      <label class="choice"><input type="radio" name="stand" value="buy"><span><b>With stand (put on)</b><span class="note">We supply the stand and mount it ${num(T.standPrice) != null ? '+' + money(T.standPrice) : ''}</span></span></label>
+      <label class="choice"><input type="radio" name="stand" value="buy"><span><b>With stand (put on)</b><span class="note" id="standNote">We supply the stand and mount it</span></span></label>
       <label class="choice"><input type="radio" name="stand" value="own"><span><b>Put on my own stand</b><span class="note">Bring/have your stand ready ${num(T.standInstallPrice) != null ? '+' + money(T.standInstallPrice) : ''}</span></span></label>
     </div>
+    ${num(T.waterBowlPrice) != null || num(T.flockPrice) != null ? `<h3>4. Extras</h3>
+    <div class="choices">
+      ${num(T.flockPrice) != null ? `<label class="choice"><input type="checkbox" name="flock"><span><b>❄️ Flocked tree</b><span class="note">Snow-flocked finish +${money(T.flockPrice)}</span></span></label>` : ''}
+      ${num(T.waterBowlPrice) != null ? `<label class="choice"><input type="checkbox" name="bowl"><span><b>💧 Water bowl</b><span class="note">+${money(T.waterBowlPrice)}</span></span></label>` : ''}
+    </div>` : ''}
     <label for="tqty">Quantity</label><input id="tqty" type="number" min="1" max="20" value="1" inputmode="numeric">
     <div class="summary"><div class="total" id="treeTotal"></div><button class="btn" type="submit" style="width:100%;margin-top:8px">Add Tree & Continue to Checkout →</button></div>
-  </form>`;
+  </form>
+  ${treePriceList(T)}`;
   const f = $('#treeForm');
   const drawHeights = () => {
-    const ti = +f.type.value, cur = f.height?.value || 0;
-    $('#heights').innerHTML = T.heights.map((h, i) => `<label class="choice"><input type="radio" name="height" value="${i}" ${+cur === i ? 'checked' : ''}><span><b>${esc(h.label)}</b><span class="price">${money(h.prices?.[T.types[ti].name])}</span></span></label>`).join('');
+    const name = T.types[+f.type.value].name, cur = f.height?.value;
+    let idx = T.heights.map((h, i) => i).filter(i => num(T.heights[i].prices?.[name]) != null);
+    if (!idx.length) idx = T.heights.map((h, i) => i); // nothing priced yet → show all as "Price TBA"
+    const sel = idx.includes(+cur) && cur != null ? +cur : idx[0];
+    $('#heights').innerHTML = idx.map(i => { const h = T.heights[i]; return `<label class="choice"><input type="radio" name="height" value="${i}" ${sel === i ? 'checked' : ''}><span><b>${esc(h.label)}</b><span class="price">${money(h.prices?.[name])}</span></span></label>`; }).join('');
+  };
+  const drawStand = () => {
+    const sp = standPriceFor(T, T.heights[+(f.height?.value || 0)]);
+    $('#standNote').textContent = 'We supply the stand and mount it' + (sp != null ? ' +' + money(sp) : '');
   };
   const calc = () => {
     const it = treeItem(f); $('#treeTotal').textContent = it.price == null ? 'Price confirmed by our team' : 'Subtotal: ' + money(it.price * it.qty);
   };
-  drawHeights(); calc();
-  f.addEventListener('change', e => { if (e.target.name === 'type') drawHeights(); calc(); });
+  drawHeights(); drawStand(); calc();
+  f.addEventListener('change', e => { if (e.target.name === 'type') drawHeights(); drawStand(); calc(); });
   f.addEventListener('input', calc);
   f.onsubmit = e => { e.preventDefault(); cart.push(treeItem(f)); save(LS_CART, cart); chrome(); go('/checkout/'); };
 }
+/* stand price depends on tree height; falls back to the general stand price */
+const standPriceFor = (T, h) => num(h?.standPrice) ?? num(T.standPrice);
 function treeItem(f) {
   const T = D.trees, t = T.types[+f.type.value], h = T.heights[+(f.height?.value || 0)], stand = f.stand.value;
+  const flock = !!f.flock?.checked, bowl = !!f.bowl?.checked;
   const base = num(h.prices?.[t.name]);
-  const extra = stand === 'buy' ? num(T.standPrice) : stand === 'own' ? num(T.standInstallPrice) : 0;
-  const price = base == null || (stand !== 'none' && extra == null) ? null : base + (extra || 0);
+  const extra = stand === 'buy' ? standPriceFor(T, h) : stand === 'own' ? num(T.standInstallPrice) : 0;
+  const addOns = (flock ? num(T.flockPrice) || 0 : 0) + (bowl ? num(T.waterBowlPrice) || 0 : 0);
+  const price = base == null || (stand !== 'none' && extra == null) ? null : base + (extra || 0) + addOns;
   const standTxt = { none: 'No stand', buy: 'With stand — put on by us', own: 'Put on customer\'s own stand' }[stand];
-  return { kind: 'tree', name: `${t.name} Christmas Tree — ${h.label}`, section: 'Christmas Trees', stand: standTxt, price, qty: Math.max(1, +$('#tqty').value || 1) };
+  const details = [standTxt, flock && 'Flocked', bowl && 'Water bowl'].filter(Boolean).join(' • ');
+  return { kind: 'tree', name: `${flock ? 'Flocked ' : ''}${t.name} Christmas Tree — ${h.label}`, section: 'Christmas Trees', stand: details, price, qty: Math.max(1, +$('#tqty').value || 1) };
+}
+/* price chart shown under the order form */
+function treePriceList(T) {
+  const rows = T.heights.filter(h => T.types.some(t => num(h.prices?.[t.name]) != null));
+  if (!rows.length) return '';
+  const bandFor = h => standPriceFor(T, h);
+  const stands = [...new Set(rows.map(bandFor).filter(v => v != null))].map(v => `<li>Tree stand (we put it on): <b>+${money(v)}</b> for ${rows.filter(h => bandFor(h) === v).map(h => esc(h.label.replace(/\s*\(.*\)/, ''))).join(', ')}</li>`).join('');
+  return `<div class="card scroll-x" id="treePrices"><h2>🎄 Tree Price List</h2>
+  <table><tr><th>Height</th>${T.types.map(t => `<th>${esc(t.name)}</th>`).join('')}</tr>
+  ${rows.map(h => `<tr><td><b>${esc(h.label)}</b></td>${T.types.map(t => `<td>${num(h.prices?.[t.name]) != null ? money(h.prices[t.name]) : '—'}</td>`).join('')}</tr>`).join('')}</table>
+  <h3>Add-ons</h3><ul>${stands}
+  ${num(T.waterBowlPrice) != null ? `<li>Water bowl: <b>+${money(T.waterBowlPrice)}</b></li>` : ''}
+  ${num(T.flockPrice) != null ? `<li>Flocked trees available: <b>+${money(T.flockPrice)}</b></li>` : ''}</ul></div>`;
 }
 
 /* ---------- Cart & checkout ---------- */
@@ -441,14 +472,16 @@ function aSections(p) {
 function aTrees(p) {
   const T = D.trees;
   p.innerHTML = `<div class="card">${field('Tree page enabled', T, 'enabled', 'checkbox')}${field('Lot opening date', T, 'openDate', 'date')}${field('Intro text', T, 'intro', 'textarea')}
-   <div class="row"><div>${field('Stand price — we supply & put on ($)', T, 'standPrice', 'number')}</div><div>${field('Put on customer\'s own stand ($, 0 = free)', T, 'standInstallPrice', 'number')}</div></div></div>
+   <div class="row"><div>${field('Stand price — we supply & put on ($)', T, 'standPrice', 'number')}</div><div>${field('Put on customer\'s own stand ($, 0 = free)', T, 'standInstallPrice', 'number')}</div></div>
+   <p class="note">Stand price by height (in the price table below) overrides the general stand price.</p>
+   <div class="row"><div>${field('Water bowl add-on ($, blank = hide)', T, 'waterBowlPrice', 'number')}</div><div>${field('Flocked tree add-on ($, blank = hide)', T, 'flockPrice', 'number')}</div></div></div>
   <div class="card"><h3>Tree types</h3>${T.types.map((t, i) => `<div class="card">${field('Name', t, 'name')}${field('Description', t, 'description')}${imgField('Photo', t, 'image')}<button class="btn small ghost" data-delt="${i}">Delete</button></div>`).join('')}
    <button class="btn small" id="addT">+ Add tree type</button></div>
-  <div class="card scroll-x"><h3>Prices by height (leave blank = "Price TBA")</h3><table><tr><th>Height</th>${T.types.map(t => `<th>${esc(t.name)}</th>`).join('')}<th></th></tr>
-   ${T.heights.map((h, hi) => { h.prices = h.prices || {}; return `<tr><td>${field('', h, 'label')}</td>${T.types.map(t => `<td>${field('', h.prices, t.name, 'number')}</td>`).join('')}<td><button class="btn small ghost" data-delh="${hi}">✕</button></td></tr>`; }).join('')}</table>
+  <div class="card scroll-x"><h3>Prices by height (leave blank = "Price TBA")</h3><table><tr><th>Height</th>${T.types.map(t => `<th>${esc(t.name)}</th>`).join('')}<th>Stand $</th><th></th></tr>
+   ${T.heights.map((h, hi) => { h.prices = h.prices || {}; return `<tr><td>${field('', h, 'label')}</td>${T.types.map(t => `<td>${field('', h.prices, t.name, 'number')}</td>`).join('')}<td>${field('', h, 'standPrice', 'number')}</td><td><button class="btn small ghost" data-delh="${hi}">✕</button></td></tr>`; }).join('')}</table>
    <button class="btn small" id="addH">+ Add height</button></div>`;
   $('#addT').onclick = () => { T.types.push({ name: 'New Tree', description: '', image: '' }); commit(); admin(); };
-  $('#addH').onclick = () => { T.heights.push({ label: 'New size', prices: {} }); commit(); admin(); };
+  $('#addH').onclick = () => { T.heights.push({ label: 'New size', standPrice: '', prices: {} }); commit(); admin(); };
   p.querySelectorAll('[data-delt]').forEach(b => b.onclick = () => { if (confirm('Delete tree type?')) { T.types.splice(+b.dataset.delt, 1); commit(); admin(); } });
   p.querySelectorAll('[data-delh]').forEach(b => b.onclick = () => { T.heights.splice(+b.dataset.delh, 1); commit(); admin(); });
 }

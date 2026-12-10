@@ -54,10 +54,11 @@ textarea{min-height:90px}
 .choices{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .choice{position:relative}
 .choice input{position:absolute;opacity:0;width:1px;height:1px}
-.choice span{display:block;border:2px solid #444;border-radius:12px;padding:12px;cursor:pointer;height:100%;background:#151515}
+.choice>span{display:block;border:2px solid #444;border-radius:12px;padding:12px;cursor:pointer;height:100%;background:#151515}
 .choice input:checked+span{border-color:var(--gold);background:#2a2410;box-shadow:0 0 0 2px var(--gold) inset}
 .choice input:focus-visible+span{outline:2px solid #fff}
 .choice b{display:block}
+.choice .note,.choice .price{display:block}
 .summary{position:sticky;bottom:0;background:#0b0b0b;border-top:3px solid var(--gold);padding:12px;border-radius:12px 12px 0 0;margin-top:16px}
 .total{font-family:Anton;font-size:1.6rem;color:var(--gold)}
 .note{color:var(--muted);font-size:.9rem}
@@ -108,3 +109,9 @@ select{appearance:auto}
 main:focus,main:focus-visible{outline:none}
 .nav a{padding:8px 9px;font-size:.88rem;white-space:nowrap}
 @media(max-width:1250px){.menu-btn{display:inline-flex}.nav{display:none;width:100%;flex-direction:column;max-height:75vh;overflow-y:auto}.nav.open{display:flex}.nav a{justify-content:flex-start;padding:12px;border-bottom:1px solid #222;font-size:1rem}}
+#treePrices table{width:100%;border-collapse:collapse;margin:8px 0 4px}
+#treePrices th,#treePrices td{border-bottom:1px solid #333;padding:8px 6px;text-align:left}
+#treePrices td:not(:first-child),#treePrices th:not(:first-child){white-space:nowrap}
+@media(max-width:480px){#treePrices table{font-size:.85rem}}
+#treePrices th{color:var(--gold)}
+#treePrices ul{margin:6px 0 0;padding-left:20px;line-height:1.7}
