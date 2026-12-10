@@ -52,7 +52,8 @@ function chrome() {
 
 function go(url) { history.pushState(null, '', url); route(); }
 function route() {
-  const path = location.pathname.replace(/index\.html$/, ''), seg = path.split('/').filter(Boolean)[0] || '';
+  const path = location.pathname.replace(/index\.html$/, ''), parts = path.split('/').filter(Boolean), seg = parts[0] || '';
+  const full = '/' + parts.join('/') + (parts.length ? '/' : '');
   $('#nav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
   const key = '/' + (seg ? seg + '/' : '');
   document.querySelectorAll('#nav a').forEach(x => { const on = x.getAttribute('href') === key; x.classList.toggle('active', on); on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'); });
@@ -60,7 +61,7 @@ function route() {
     'privacy-policy': () => policy('Privacy Policy', D.policies.privacy), 'refund-policy': () => policy('Refund Policy', D.policies.refund),
     order: () => orderDone(new URLSearchParams(location.search).get('id')), admin };
   if (fixed[seg]) fixed[seg](); else if (D.categories.some(c => c.id === seg)) category(seg); else notFound();
-  meta(key);
+  meta(WF_SEO.pages(D).some(p => p.path === full) ? full : key);
   window.scrollTo(0, 0); app.focus({ preventScroll: true });
 }
 function meta(key) {
@@ -133,81 +134,132 @@ function category(id) {
 
 /* ---------- Christmas trees ---------- */
 function trees() {
-  const T = D.trees, F = D.fulfillment, s = D.site;
+  const T = D.trees;
   if (!T.enabled) return home();
-  const priceOf = (h, t) => num(h.prices?.[t.name]);
-  const sizesFor = t => T.heights.filter(h => priceOf(h, t) != null);
-  const fromPrice = t => { const p = sizesFor(t).map(h => priceOf(h, t)); return p.length ? Math.min(...p) : null; };
-  const range = t => { const n = sizesFor(t).flatMap(h => (h.label.match(/\d+/g) || []).map(Number)); return n.length ? `${Math.min(...n)}–${Math.max(...n)} ft` : ''; };
-  const allN = T.heights.filter(h => T.types.some(t => priceOf(h, t) != null)).flatMap(h => (h.label.match(/\d+/g) || []).map(Number));
-  const sizeRange = allN.length ? `${Math.min(...allN)}–${Math.max(...allN)} ft` : '';
-  const tick = ['Fresh Cut Christmas Trees', ...T.types.map(t => t.name), sizeRange && 'Sizes ' + sizeRange, 'Local Pickup in Altadena', F.deliveryEnabled && 'Local Delivery', num(T.flockPrice) != null && 'Flocked Trees Available', 'Stand Installation', num(T.waterBowlPrice) != null && 'Water Bowls'].filter(Boolean);
+  const sub = location.pathname.split('/').filter(Boolean)[1] || '';
+  if (sub === 'order') return treeOrder();
+  if (sub === 'prices') return treePrices();
+  treeHome();
+}
+/* shared helpers for the tree pages */
+const tPriceOf = (h, t) => num(h.prices?.[t.name]);
+const tSizes = (T, t) => T.heights.filter(h => tPriceOf(h, t) != null);
+const tFrom = (T, t) => { const p = tSizes(T, t).map(h => tPriceOf(h, t)); return p.length ? Math.min(...p) : null; };
+const tRange = hs => { const n = hs.flatMap(h => (h.label.match(/\d+/g) || []).map(Number)); return n.length ? `${Math.min(...n)}–${Math.max(...n)} ft` : ''; };
+const tAllRange = T => tRange(T.heights.filter(h => T.types.some(t => tPriceOf(h, t) != null)));
+const flockColors = T => String(T.flockColors || 'White').split(',').map(s => s.trim()).filter(Boolean);
+const xmDivider = '<div class="xm-divider" aria-hidden="true"><span>❄</span><span>✦</span><span>❄</span></div>';
+const xmHead = (kicker, title, sub) => `${kicker ? `<p class="xm-kicker">${esc(kicker)}</p>` : ''}<h2 class="xm-script">${esc(title)}</h2>${sub ? `<p class="xm-sub">${sub}</p>` : ''}`;
+
+function treeHome() {
+  const T = D.trees, F = D.fulfillment, s = D.site, range = tAllRange(T), colors = flockColors(T);
+  const tick = ['Fresh Cut Christmas Trees', ...T.types.map(t => t.name), range && 'Sizes ' + range, 'Local Pickup in Altadena', F.deliveryEnabled && 'Local Delivery', num(T.flockPrice) != null && 'Flocked Trees in ' + colors.join(', '), 'Stand Installation', num(T.waterBowlPrice) != null && 'Water Bowls'].filter(Boolean);
   const tickHtml = tick.map(x => `<span>${esc(x)}</span><i>✦</i>`).join('');
-  const img = (src, alt, cls = '') => src ? `<img src="${esc(src)}" alt="${esc(alt)}" class="${cls}" loading="lazy" decoding="async">` : `<div class="xm-ph">🌲</div>`;
+  const steps = [['Pick Your Tree', 'Choose the type, height and extras.'], ['Pay Online', esc(D.payments.map(p => p.name.replace(/\s*\(.*\)/, '')).join(', ')) + '.'], ['We Confirm', 'We text you to set your pickup or delivery time.'], ['Enjoy Christmas', 'Pick it up in Altadena or we bring it to your door.']];
   app.innerHTML = `<div class="xm">
   <div class="xm-ticker" aria-hidden="true"><div class="xm-track">${tickHtml}${tickHtml}</div></div>
 
-  <section class="xm-hero">
+  <section class="xm-hero"${T.heroBg ? ` style="--hero-bg:url('${esc(T.heroBg)}')"` : ''}>
+    <div class="xm-garland" aria-hidden="true"></div>
     <div class="xm-snow" aria-hidden="true"></div>
-    <p class="xm-eyebrow">🎄 ${esc(s.name)} Christmas Tree Lot</p>
-    <h1>Fresh Cut Christmas Trees</h1>
+    <p class="xm-eyebrow">🎄 ${esc(s.name)} Tree Lot</p>
+    <h1 class="xm-script xm-title">Christmas Trees</h1>
+    <p class="xm-strap">Pick Up &amp; Delivery</p>
     <p class="xm-lead">${esc(T.intro)}</p>
-    <div class="xm-cta"><button type="button" class="btn" data-go="order">Order Your Tree</button><button type="button" class="btn gold" data-go="treePrices">See Prices</button></div>
-    ${T.heroImage ? `<img class="xm-hero-img" src="${esc(T.heroImage)}" alt="Fresh Christmas trees from ${esc(s.name)} in Altadena" fetchpriority="high" decoding="async">` : ''}
-    <ul class="xm-chips">${T.types.map(t => `<li>${esc(t.name)}</li>`).join('')}${sizeRange ? `<li>${esc(sizeRange)}</li>` : ''}</ul>
+    <div class="xm-cta"><a class="btn" href="/christmas-trees/order/">🎄 Order Your Tree</a><a class="btn gold" href="/christmas-trees/prices/">Price List</a></div>
+    <ul class="xm-chips">${T.types.map(t => `<li>${esc(t.name)}</li>`).join('')}${range ? `<li>${esc(range)}</li>` : ''}</ul>
   </section>
 
-  <section class="xm-sec">
-    <p class="xm-kicker">Premium Hand-Selected</p>
-    <h2>Choose Your Tree</h2>
-    <p class="xm-sub">Fresh cut and ready for your home. Tap a tree to start your order.</p>
-    <div class="xm-types">${T.types.map((t, i) => `<article class="xm-type">
-      <div class="xm-photo">${img(t.image, t.name + ' Christmas tree')}</div>
-      <h3>${esc(t.name)}</h3>
-      ${fromPrice(t) != null ? `<p class="xm-from">From <b>${money(fromPrice(t))}</b></p>` : ''}
-      ${range(t) ? `<p class="xm-size">${esc(range(t))}</p>` : ''}
-      <p class="xm-desc">${esc(t.description)}</p>
-      <button type="button" class="btn" data-pick="${i}">Order ${esc(t.name)}</button></article>`).join('')}</div>
-  </section>
-
-  <section class="xm-sec xm-door">
-    <p class="xm-kicker">Pickup or Delivery</p>
-    <h2>Bringing Christmas to Your Doorstep!</h2>
-    ${T.truckImage ? `<img class="xm-truck" src="${esc(T.truckImage)}" alt="Red truck delivering a Christmas tree" loading="lazy" decoding="async">` : ''}
+  <section class="xm-sec xm-door"${T.doorBg ? ` style="--door-bg:url('${esc(T.doorBg)}')"` : ''}>
+    <div class="xm-door-head">
+      <p class="xm-kicker">Pickup or Delivery</p>
+      <h2 class="xm-script">Bringing Christmas to Your Doorstep!</h2>
+      ${T.truckImage ? `<img class="xm-truck" src="${esc(T.truckImage)}" alt="Red truck delivering a Christmas tree" loading="lazy" decoding="async">` : ''}
+    </div>
     <div class="xm-two">
-      ${F.pickupEnabled ? `<div class="xm-card"><div class="xm-icon">📍</div><h3>Local Pickup</h3><p class="xm-big">Free</p><p>Pick up your tree at <b>${esc(s.address)}</b>.</p><p class="note">We'll text you when your tree is ready.</p></div>` : ''}
+      ${F.pickupEnabled ? `<div class="xm-card"><div class="xm-icon">📍</div><h3>Local Pickup</h3><p class="xm-big">Free</p><p>Pick up at <b>${esc(s.address)}</b>.</p><p class="note">We'll text you when your tree is ready.</p></div>` : ''}
       ${F.deliveryEnabled ? `<div class="xm-card"><div class="xm-icon">🚚</div><h3>Local Delivery</h3><p class="xm-big">+${money(F.deliveryFee)}</p><p>${esc(F.deliveryNote)}</p><p class="note">Please order at least ${F.leadHours || 24} hours ahead.</p></div>` : ''}
     </div>
   </section>
 
-  ${num(T.flockPrice) != null ? `<section class="xm-sec xm-flock">
-    ${T.flockImage ? `<img src="${esc(T.flockImage)}" alt="Snow-flocked Christmas tree" loading="lazy" decoding="async">` : ''}
-    <div><p class="xm-kicker">Winter Wonderland</p><h2>Flocked Christmas Trees Available</h2>
-    <p class="xm-sub">Add a snowy flocked finish to any tree for <b>+${money(T.flockPrice)}</b>.</p>
-    <button type="button" class="btn gold" data-go="order">Order a Flocked Tree</button></div>
-  </section>` : ''}
+  <section class="xm-sec">
+    ${xmHead('How It Works', '4 Easy Steps')}
+    <ol class="xm-steps">${steps.map(([h, p], i) => `<li><b>${i + 1}</b><h3>${h}</h3><p>${p}</p></li>`).join('')}</ol>
+    <a class="btn" href="/christmas-trees/order/">Start My Order</a>
+  </section>
+  ${xmDivider}
 
   <section class="xm-sec">
-    <p class="xm-kicker">Why ${esc(s.name)}</p>
-    <h2>Christmas Made Easy</h2>
+    ${xmHead('Premium Hand-Selected', 'Choose Your Tree', 'Fresh cut and ready for your home.')}
+    <div class="xm-types">${T.types.map((t, i) => `<article class="xm-type">
+      <div class="xm-photo">${t.image ? `<img src="${esc(t.image)}" alt="${esc(t.name)} Christmas tree" loading="lazy" decoding="async">` : '<span>🌲</span>'}</div>
+      <h3 class="xm-script">${esc(t.name)}</h3>
+      ${tFrom(T, t) != null ? `<p class="xm-from">From <b>${money(tFrom(T, t))}</b> <span>• ${esc(tRange(tSizes(T, t)))}</span></p>` : ''}
+      <p class="xm-desc">${esc(t.description)}</p>
+      <a class="btn" href="/christmas-trees/order/?tree=${i}">Order ${esc(t.name)}</a></article>`).join('')}</div>
+  </section>
+  ${xmDivider}
+
+  ${num(T.flockPrice) != null ? `<section class="xm-sec xm-flock">
+    ${xmHead('Winter Wonderland', 'Flocked Trees', `Any tree can be flocked for <b>+${money(T.flockPrice)}</b>. Choose your color:`)}
+    <div class="xm-colors">${colors.map(c => { const src = (T.flockImages || {})[c]; return `<a class="xm-color" href="/christmas-trees/order/?flock=${encodeURIComponent(c)}">${src ? `<img src="${esc(src)}" alt="${esc(c)} flocked Christmas tree" loading="lazy" decoding="async">` : ''}<b>${esc(c)}</b></a>`; }).join('')}</div>
+    <a class="btn gold" href="/christmas-trees/order/?flock=${encodeURIComponent(colors[0] || '')}">Order a Flocked Tree</a>
+  </section>
+  ${xmDivider}` : ''}
+
+  <section class="xm-sec">
+    ${xmHead('Why ' + s.name, 'Christmas Made Easy')}
     <div class="xm-why">
       <div class="xm-card"><div class="xm-icon">🌲</div><h3>Premium Fresh Cut</h3><p>Premium-grade, hand-selected trees, fresh on the lot.</p></div>
-      <div class="xm-card"><div class="xm-icon">📏</div><h3>Sizes ${esc(sizeRange)}</h3><p>From table-top trees to tall trees for big living rooms.</p></div>
+      <div class="xm-card"><div class="xm-icon">📏</div><h3>Sizes ${esc(range)}</h3><p>From table-top trees to tall trees for big rooms.</p></div>
       <div class="xm-card"><div class="xm-icon">🔧</div><h3>Stand Installation</h3><p>We put your tree on the stand${num(T.waterBowlPrice) != null ? ' and add a water bowl' : ''} so it's ready to decorate.</p></div>
       <div class="xm-card"><div class="xm-icon">📱</div><h3>Instant Online Ordering</h3><p>Pick your tree, pay online, and we'll text you to confirm.</p></div>
     </div>
   </section>
 
-  <section class="xm-sec">${treePriceList(T)}</section>
+  <section class="xm-sec">
+    ${xmHead('', 'Questions?')}
+    <div class="xm-faq">
+      <details><summary>Where do I pick up my tree?</summary><p>At ${esc(s.address)}. We'll text you when your tree is ready.</p></details>
+      ${F.deliveryEnabled ? `<details><summary>Do you deliver?</summary><p>Yes — local delivery is ${money(F.deliveryFee)}. ${esc(F.deliveryNote)}</p></details>` : ''}
+      <details><summary>Do you ship trees?</summary><p>No. Christmas trees are local pickup or local delivery only.</p></details>
+      <details><summary>What flocking colors do you have?</summary><p>${esc(colors.join(', '))}. Flocking is +${money(T.flockPrice)} on any tree.</p></details>
+      <details><summary>How far ahead do I need to order?</summary><p>Please order at least ${F.leadHours || 24} hours before your pickup or delivery date.</p></details>
+      <details><summary>Can you put my tree on a stand?</summary><p>Yes. Choose "With stand" and we'll supply the stand and mount your tree${num(T.waterBowlPrice) != null ? `, or add a water bowl for ${money(T.waterBowlPrice)}` : ''}.</p></details>
+      <details><summary>Can I change or cancel my order?</summary><p>Orders can be cancelled for a full refund up to 24 hours before pickup or delivery. See our <a href="/refund-policy/">Refund Policy</a>.</p></details>
+    </div>
+    <p class="xm-contact">Call or text <a href="${telHref(s.phone)}">${esc(s.phone)}</a></p>
+  </section>
+  </div>`;
+}
 
-  <section class="xm-sec" id="order">
-    <p class="xm-kicker">Order Online</p>
-    <h2>Order Your Christmas Tree</h2>
-    <p class="xm-sub">Takes about a minute. Pay online, then choose pickup or delivery at checkout.</p>
+function treePageHead(title, sub) {
+  return `<div class="xm-ticker xm-mini" aria-hidden="true"></div>
+  <section class="xm-hero xm-hero-sm"${D.trees.heroBg ? ` style="--hero-bg:url('${esc(D.trees.heroBg)}')"` : ''}>
+    <div class="xm-garland" aria-hidden="true"></div><div class="xm-snow" aria-hidden="true"></div>
+    <p class="xm-back"><a href="/christmas-trees/">← Christmas Trees</a></p>
+    <h1 class="xm-script xm-title">${esc(title)}</h1>
+    <p class="xm-lead">${sub}</p>
+  </section>`;
+}
+
+function treePrices() {
+  const T = D.trees;
+  app.innerHTML = `<div class="xm">${treePageHead('Price List', 'Fresh cut Noble, Nordmann &amp; Douglas firs. Local pickup or delivery.')}
+  <section class="xm-sec">${treePriceList(T)}
+    <div class="xm-cta"><a class="btn" href="/christmas-trees/order/">🎄 Order Your Tree</a></div>
+  </section></div>`;
+}
+
+function treeOrder() {
+  const T = D.trees, q = new URLSearchParams(location.search), colors = flockColors(T);
+  const pickT = Math.min(Math.max(0, +q.get('tree') || 0), T.types.length - 1), wantFlock = q.get('flock');
+  app.innerHTML = `<div class="xm">${treePageHead('Order Your Tree', 'Takes about a minute. Pay online, then choose pickup or delivery at checkout.')}
+  <section class="xm-sec">
   <form id="treeForm" class="card xm-form">
     <h3>1. Choose your tree</h3>
-    <div class="choices">${T.types.map((t, i) => `<label class="choice"><input type="radio" name="type" value="${i}" ${i ? '' : 'checked'}><span>
-      ${t.image ? `<img src="${esc(t.image)}" alt="" class="xm-thumb" loading="lazy">` : '🌲'}<b>${esc(t.name)}</b><span class="note">${fromPrice(t) != null ? 'From ' + money(fromPrice(t)) : ''}</span></span></label>`).join('')}</div>
+    <div class="choices">${T.types.map((t, i) => `<label class="choice"><input type="radio" name="type" value="${i}" ${i === pickT ? 'checked' : ''}><span>
+      ${t.image ? `<img src="${esc(t.image)}" alt="" class="xm-thumb" loading="lazy">` : '🌲'}<b>${esc(t.name)}</b><span class="note">${tFrom(T, t) != null ? 'From ' + money(tFrom(T, t)) : ''}</span></span></label>`).join('')}</div>
     <h3>2. Choose the height</h3>
     <div class="choices" id="heights"></div>
     <h3>3. Tree stand</h3>
@@ -218,42 +270,16 @@ function trees() {
     </div>
     ${num(T.waterBowlPrice) != null || num(T.flockPrice) != null ? `<h3>4. Extras</h3>
     <div class="choices">
-      ${num(T.flockPrice) != null ? `<label class="choice"><input type="checkbox" name="flock"><span><b>❄️ Flocked tree</b><span class="note">Snow-flocked finish +${money(T.flockPrice)}</span></span></label>` : ''}
+      ${num(T.flockPrice) != null ? `<label class="choice"><input type="checkbox" name="flock" ${wantFlock ? 'checked' : ''}><span><b>❄️ Flocked tree</b><span class="note">+${money(T.flockPrice)}</span></span></label>` : ''}
       ${num(T.waterBowlPrice) != null ? `<label class="choice"><input type="checkbox" name="bowl"><span><b>💧 Water bowl</b><span class="note">+${money(T.waterBowlPrice)}</span></span></label>` : ''}
-    </div>` : ''}
+    </div>
+    ${num(T.flockPrice) != null ? `<div id="flockBox" class="xm-flockbox"><h3>Flocking color</h3><div class="choices">${colors.map((c, i) => { const src = (T.flockImages || {})[c]; return `<label class="choice"><input type="radio" name="flockColor" value="${esc(c)}" ${(wantFlock ? c === wantFlock : !i) ? 'checked' : ''}><span>${src ? `<img src="${esc(src)}" alt="" class="xm-thumb" loading="lazy">` : ''}<b>${esc(c)}</b></span></label>`; }).join('')}</div></div>` : ''}` : ''}
     <label for="tqty">Quantity</label><input id="tqty" type="number" min="1" max="20" value="1" inputmode="numeric">
     <div class="summary"><div class="total" id="treeTotal"></div><button class="btn" type="submit" style="width:100%;margin-top:8px">Add Tree & Continue to Checkout →</button></div>
   </form>
-  </section>
-
-  <section class="xm-sec">
-    <p class="xm-kicker">How It Works</p>
-    <h2>4 Easy Steps</h2>
-    <ol class="xm-steps">
-      <li><b>1</b><h3>Pick Your Tree</h3><p>Choose the type, height and extras.</p></li>
-      <li><b>2</b><h3>Pay Online</h3><p>${esc(D.payments.map(p => p.name.replace(/\s*\(.*\)/, '')).join(', '))}.</p></li>
-      <li><b>3</b><h3>We Confirm</h3><p>We text you to set your pickup or delivery time.</p></li>
-      <li><b>4</b><h3>Enjoy Christmas</h3><p>Pick it up in Altadena or we bring it to your door.</p></li>
-    </ol>
-  </section>
-
-  <section class="xm-sec">
-    <h2>Frequently Asked Questions</h2>
-    <div class="xm-faq">
-      <details><summary>Where do I pick up my tree?</summary><p>At ${esc(s.address)}. We'll text you when your tree is ready.</p></details>
-      ${F.deliveryEnabled ? `<details><summary>Do you deliver?</summary><p>Yes — local delivery is ${money(F.deliveryFee)}. ${esc(F.deliveryNote)}</p></details>` : ''}
-      <details><summary>Do you ship trees?</summary><p>No. Christmas trees are local pickup or local delivery only.</p></details>
-      <details><summary>How far ahead do I need to order?</summary><p>Please order at least ${F.leadHours || 24} hours before your pickup or delivery date.</p></details>
-      <details><summary>Can you put my tree on a stand?</summary><p>Yes. Choose "With stand" and we'll supply the stand and mount your tree${num(T.waterBowlPrice) != null ? `, or add a water bowl for ${money(T.waterBowlPrice)}` : ''}.</p></details>
-      <details><summary>Can I change or cancel my order?</summary><p>Orders can be cancelled for a full refund up to 24 hours before pickup or delivery. See our <a href="/refund-policy/">Refund Policy</a>.</p></details>
-    </div>
-    <p class="xm-contact">Questions? Call or text <a href="${telHref(s.phone)}">${esc(s.phone)}</a></p>
-  </section>
-  </div>`;
+  <p class="xm-contact"><a href="/christmas-trees/prices/">See the full price list</a></p>
+  </section></div>`;
   const f = $('#treeForm');
-  const scrollTo = id => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
-  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (b.textContent.includes('Flocked') && f.flock) { f.flock.checked = true; calc(); } scrollTo(b.dataset.go); });
-  app.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const r = f.querySelector(`input[name=type][value="${b.dataset.pick}"]`); r.checked = true; drawHeights(); drawStand(); calc(); scrollTo('order'); });
   const drawHeights = () => {
     const name = T.types[+f.type.value].name, cur = f.height?.value;
     let idx = T.heights.map((h, i) => i).filter(i => num(T.heights[i].prices?.[name]) != null);
@@ -264,6 +290,7 @@ function trees() {
   const drawStand = () => {
     const sp = standPriceFor(T, T.heights[+(f.height?.value || 0)]);
     $('#standNote').textContent = 'We supply the stand and mount it' + (sp != null ? ' +' + money(sp) : '');
+    const fb = $('#flockBox'); if (fb) fb.classList.toggle('hidden', !f.flock?.checked);
   };
   const calc = () => {
     const it = treeItem(f); $('#treeTotal').textContent = it.price == null ? 'Price confirmed by our team' : 'Subtotal: ' + money(it.price * it.qty);
@@ -277,27 +304,27 @@ function trees() {
 const standPriceFor = (T, h) => num(h?.standPrice) ?? num(T.standPrice);
 function treeItem(f) {
   const T = D.trees, t = T.types[+f.type.value], h = T.heights[+(f.height?.value || 0)], stand = f.stand.value;
-  const flock = !!f.flock?.checked, bowl = !!f.bowl?.checked;
+  const flock = !!f.flock?.checked, bowl = !!f.bowl?.checked, color = flock ? (f.flockColor?.value || '') : '';
   const base = num(h.prices?.[t.name]);
   const extra = stand === 'buy' ? standPriceFor(T, h) : stand === 'own' ? num(T.standInstallPrice) : 0;
   const addOns = (flock ? num(T.flockPrice) || 0 : 0) + (bowl ? num(T.waterBowlPrice) || 0 : 0);
   const price = base == null || (stand !== 'none' && extra == null) ? null : base + (extra || 0) + addOns;
   const standTxt = { none: 'No stand', buy: 'With stand — put on by us', own: 'Put on customer\'s own stand' }[stand];
-  const details = [standTxt, flock && 'Flocked', bowl && 'Water bowl'].filter(Boolean).join(' • ');
-  return { kind: 'tree', name: `${flock ? 'Flocked ' : ''}${t.name} Christmas Tree — ${h.label}`, section: 'Christmas Trees', stand: details, price, qty: Math.max(1, +$('#tqty').value || 1) };
+  const details = [standTxt, flock && ('Flocked' + (color ? ' — ' + color : '')), bowl && 'Water bowl'].filter(Boolean).join(' • ');
+  return { kind: 'tree', name: `${flock ? (color ? color + ' ' : '') + 'Flocked ' : ''}${t.name} Christmas Tree — ${h.label}`, section: 'Christmas Trees', stand: details, price, qty: Math.max(1, +$('#tqty').value || 1) };
 }
-/* price chart shown under the order form */
+/* price chart (its own page) */
 function treePriceList(T) {
   const rows = T.heights.filter(h => T.types.some(t => num(h.prices?.[t.name]) != null));
-  if (!rows.length) return '';
+  if (!rows.length) return '<div class="card">Prices coming soon — call us for today\'s prices.</div>';
   const bandFor = h => standPriceFor(T, h);
   const stands = [...new Set(rows.map(bandFor).filter(v => v != null))].map(v => `<li>Tree stand (we put it on): <b>+${money(v)}</b> for ${rows.filter(h => bandFor(h) === v).map(h => esc(h.label.replace(/\s*\(.*\)/, ''))).join(', ')}</li>`).join('');
-  return `<div class="card scroll-x" id="treePrices"><p class="xm-kicker">2026 Prices</p><h2>🎄 Tree Price List</h2>
+  return `<div class="card scroll-x" id="treePrices"><h2 class="xm-script">Tree Prices</h2>
   <table><tr><th>Height</th>${T.types.map(t => `<th>${esc(t.name)}</th>`).join('')}</tr>
   ${rows.map(h => `<tr><td><b>${esc(h.label)}</b></td>${T.types.map(t => `<td>${num(h.prices?.[t.name]) != null ? money(h.prices[t.name]) : '—'}</td>`).join('')}</tr>`).join('')}</table>
   <h3>Add-ons</h3><ul>${stands}
   ${num(T.waterBowlPrice) != null ? `<li>Water bowl: <b>+${money(T.waterBowlPrice)}</b></li>` : ''}
-  ${num(T.flockPrice) != null ? `<li>Flocked trees available: <b>+${money(T.flockPrice)}</b></li>` : ''}</ul></div>`;
+  ${num(T.flockPrice) != null ? `<li>Flocked tree (${esc(flockColors(T).join(', '))}): <b>+${money(T.flockPrice)}</b></li>` : ''}</ul></div>`;
 }
 
 /* ---------- Cart & checkout ---------- */
@@ -565,7 +592,7 @@ function aSections(p) {
 }
 function aTrees(p) {
   const T = D.trees;
-  p.innerHTML = `<div class="card">${field('Tree page enabled', T, 'enabled', 'checkbox')}${field('Intro text', T, 'intro', 'textarea')}${imgField('Top photo', T, 'heroImage')}${imgField('Delivery truck photo', T, 'truckImage')}${imgField('Flocked tree photo', T, 'flockImage')}
+  p.innerHTML = `<div class="card">${field('Tree page enabled', T, 'enabled', 'checkbox')}${field('Intro text', T, 'intro', 'textarea')}${imgField('Delivery truck photo', T, 'truckImage')}${imgField('Top background photo', T, 'heroBg')}${imgField('Doorstep section background', T, 'doorBg')}${field('Flocking colors (comma separated)', T, 'flockColors')}
    <div class="row"><div>${field('Stand price — we supply & put on ($)', T, 'standPrice', 'number')}</div><div>${field('Put on customer\'s own stand ($, 0 = free)', T, 'standInstallPrice', 'number')}</div></div>
    <p class="note">Stand price by height (in the price table below) overrides the general stand price.</p>
    <div class="row"><div>${field('Water bowl add-on ($, blank = hide)', T, 'waterBowlPrice', 'number')}</div><div>${field('Flocked tree add-on ($, blank = hide)', T, 'flockPrice', 'number')}</div></div></div>
