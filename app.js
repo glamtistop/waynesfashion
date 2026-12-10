@@ -168,11 +168,10 @@ const xmHead = (kicker, title, sub) => `${kicker ? `<p class="xm-kicker">${esc(k
 
 function treeHome() {
   const T = D.trees, F = D.fulfillment, s = D.site, range = tAllRange(T), colors = flockColors(T);
-  const tick = ['Fresh Cut Christmas Trees', ...T.types.map(t => t.name), range && 'Sizes ' + range, 'Local Pickup in Altadena', F.deliveryEnabled && 'Local Delivery', num(T.flockPrice) != null && 'Flocked Trees in ' + colors.join(', '), 'Stand Installation', num(T.waterBowlPrice) != null && 'Water Bowls'].filter(Boolean);
-  const tickHtml = tick.map(x => `<span>${esc(x)}</span><i>✦</i>`).join('');
+  const startAt = Math.min(...T.types.map(t => tFrom(T, t)).filter(v => v != null));
   const steps = [['Pick Your Tree', 'Choose the type, height and extras.'], ['Pay Online', esc(D.payments.map(p => p.name.replace(/\s*\(.*\)/, '')).join(', ')) + '.'], ['We Confirm', 'We text you to set your pickup or delivery time.'], ['Enjoy Christmas', 'Pick it up in Altadena or we bring it to your door.']];
   app.innerHTML = `<div class="xm">
-  <div class="xm-ticker" aria-hidden="true"><div class="xm-track">${tickHtml}${tickHtml}</div></div>
+  <div class="xm-ticker xm-static"><span>🎄 Fresh Cut Christmas Trees 🎄</span></div>
 
   <section class="xm-hero"${T.heroBg ? ` style="--hero-bg:url('${esc(T.heroBg)}')"` : ''}>
     <div class="xm-garland" aria-hidden="true"></div>
@@ -182,7 +181,8 @@ function treeHome() {
     <p class="xm-strap">Pick Up &amp; Delivery</p>
     <p class="xm-lead">${esc(T.intro)}</p>
     <div class="xm-cta"><a class="btn" href="/christmas-trees/order/">🎄 Order Your Tree</a><a class="btn gold" href="/christmas-trees/prices/">Price List</a></div>
-    <ul class="xm-chips">${T.types.map(t => `<li>${esc(t.name)}</li>`).join('')}${range ? `<li>${esc(range)}</li>` : ''}</ul>
+    ${isFinite(startAt) ? `<p class="xm-start">Christmas trees starting at <b>${money(startAt)}</b></p>` : ''}
+    <ul class="xm-chips">${T.types.map(t => `<li>${esc(t.name)}</li>`).join('')}</ul>
   </section>
 
   <section class="xm-sec xm-door"${T.doorBg ? ` style="--door-bg:url('${esc(T.doorBg)}')"` : ''}>
@@ -215,12 +215,6 @@ function treeHome() {
   </section>
   ${xmDivider}
 
-  ${num(T.flockPrice) != null ? `<section class="xm-sec xm-flock">
-    ${xmHead('Winter Wonderland', 'Flocked Trees', `Any tree can be flocked for <b>+${money(T.flockPrice)}</b>. Choose your color:`)}
-    <div class="xm-colors">${colors.map(c => { const src = (T.flockImages || {})[c]; return `<a class="xm-color" href="/christmas-trees/order/?flock=${encodeURIComponent(c)}">${src ? `<img src="${esc(src)}" alt="${esc(c)} flocked Christmas tree" loading="lazy" decoding="async">` : ''}<b>${esc(c)}</b></a>`; }).join('')}</div>
-    <a class="btn gold" href="/christmas-trees/order/?flock=${encodeURIComponent(colors[0] || '')}">Order a Flocked Tree</a>
-  </section>
-  ${xmDivider}` : ''}
 
   <section class="xm-sec">
     ${xmHead('Why ' + s.name, 'Christmas Made Easy')}
@@ -238,7 +232,7 @@ function treeHome() {
       <details><summary>Where do I pick up my tree?</summary><p>At ${esc(s.address)}. We'll text you when your tree is ready.</p></details>
       ${F.deliveryEnabled ? `<details><summary>Do you deliver?</summary><p>Yes — local delivery is ${money(F.deliveryFee)}. ${esc(F.deliveryNote)}</p></details>` : ''}
       <details><summary>Do you ship trees?</summary><p>No. Christmas trees are local pickup or local delivery only.</p></details>
-      <details><summary>What flocking colors do you have?</summary><p>${esc(colors.join(', '))}. Flocking is +${money(T.flockPrice)} on any tree.</p></details>
+      ${num(T.flockPrice) != null ? `<details><summary>Do you have flocked trees?</summary><p>Yes — add flocking (${esc(colors.join(', '))}) for +${money(T.flockPrice)} when you order a tree ${esc(flockMinLabel(T))} and up.</p></details>` : ''}
       <details><summary>How far ahead do I need to order?</summary><p>Please order at least ${F.leadHours || 24} hours before your pickup or delivery date.</p></details>
       <details><summary>Can you put my tree on a stand?</summary><p>Yes. Choose "With stand" and we'll supply the stand and mount your tree${num(T.waterBowlPrice) != null ? `, or add a water bowl for ${money(T.waterBowlPrice)}` : ''}.</p></details>
       <details><summary>Can I change or cancel my order?</summary><p>Orders can be cancelled for a full refund up to 24 hours before pickup or delivery. See our <a href="/refund-policy/">Refund Policy</a>.</p></details>
@@ -285,10 +279,10 @@ function treeOrder() {
     </div>
     ${num(T.waterBowlPrice) != null || num(T.flockPrice) != null ? `<h3>4. Extras</h3>
     <div class="choices">
-      ${num(T.flockPrice) != null ? `<label class="choice"><input type="checkbox" name="flock" ${wantFlock ? 'checked' : ''}><span><b>❄️ Flocked tree</b><span class="note">+${money(T.flockPrice)}</span></span></label>` : ''}
+      ${num(T.flockPrice) != null ? `<label class="choice" id="flockOpt"><input type="checkbox" name="flock" ${wantFlock ? 'checked' : ''}><span><b>❄️ Flocked tree</b><span class="note">+${money(T.flockPrice)} • ${esc(flockMinLabel(T))} &amp; up</span></span></label>` : ''}
       ${num(T.waterBowlPrice) != null ? `<label class="choice"><input type="checkbox" name="bowl"><span><b>💧 Water bowl</b><span class="note">+${money(T.waterBowlPrice)}</span></span></label>` : ''}
     </div>
-    ${num(T.flockPrice) != null ? `<div id="flockBox" class="xm-flockbox"><h3>Flocking color</h3><div class="choices">${colors.map((c, i) => { const src = (T.flockImages || {})[c]; return `<label class="choice"><input type="radio" name="flockColor" value="${esc(c)}" ${(wantFlock ? c === wantFlock : !i) ? 'checked' : ''}><span>${src ? `<img src="${esc(src)}" alt="" class="xm-thumb" loading="lazy">` : ''}<b>${esc(c)}</b></span></label>`; }).join('')}</div></div>` : ''}` : ''}
+    ${num(T.flockPrice) != null ? `<div id="flockBox" class="xm-flockbox"><h3>Flocking color</h3><div class="choices">${colors.map((c, i) => `<label class="choice"><input type="radio" name="flockColor" value="${esc(c)}" ${(wantFlock ? c === wantFlock : !i) ? 'checked' : ''}><span><b>${esc(c)}</b></span></label>`).join('')}</div></div>` : ''}` : ''}
     <label for="tqty">Quantity</label><input id="tqty" type="number" min="1" max="20" value="1" inputmode="numeric">
     <div class="summary"><div class="total" id="treeTotal"></div><button class="btn" type="submit" style="width:100%;margin-top:8px">Add Tree & Continue to Checkout →</button></div>
   </form>
@@ -305,6 +299,8 @@ function treeOrder() {
   const drawStand = () => {
     const sp = standPriceFor(T, T.heights[+(f.height?.value || 0)]);
     $('#standNote').textContent = 'We supply the stand and mount it' + (sp != null ? ' +' + money(sp) : '');
+    const okF = flockOK(T, T.heights[+(f.height?.value || 0)]), fo = $('#flockOpt');
+    if (fo) { fo.classList.toggle('hidden', !okF); if (!okF) f.flock.checked = false; }
     const fb = $('#flockBox'); if (fb) fb.classList.toggle('hidden', !f.flock?.checked);
   };
   const calc = () => {
@@ -317,9 +313,12 @@ function treeOrder() {
 }
 /* stand price depends on tree height; falls back to the general stand price */
 const standPriceFor = (T, h) => num(h?.standPrice) ?? num(T.standPrice);
+/* flocking is offered from this height up (feet) */
+const flockOK = (T, h) => +((h?.label || '').match(/\d+/) || [0])[0] >= (num(T.flockMinFt) ?? 0);
+const flockMinLabel = T => num(T.flockMinFt) ? `${num(T.flockMinFt)}–${num(T.flockMinFt) + 1} ft` : 'any size';
 function treeItem(f) {
   const T = D.trees, t = T.types[+f.type.value], h = T.heights[+(f.height?.value || 0)], stand = f.stand.value;
-  const flock = !!f.flock?.checked, bowl = !!f.bowl?.checked, color = flock ? (f.flockColor?.value || '') : '';
+  const flock = !!f.flock?.checked && flockOK(T, h), bowl = !!f.bowl?.checked, color = flock ? (f.flockColor?.value || '') : '';
   const base = num(h.prices?.[t.name]);
   const extra = stand === 'buy' ? standPriceFor(T, h) : stand === 'own' ? num(T.standInstallPrice) : 0;
   const addOns = (flock ? num(T.flockPrice) || 0 : 0) + (bowl ? num(T.waterBowlPrice) || 0 : 0);
@@ -330,16 +329,19 @@ function treeItem(f) {
 }
 /* price chart (its own page) */
 function treePriceList(T) {
-  const rows = T.heights.filter(h => T.types.some(t => num(h.prices?.[t.name]) != null));
-  if (!rows.length) return '<div class="card">Prices coming soon — call us for today\'s prices.</div>';
+  const single = T.types.filter(t => T.heights.filter(h => num(h.prices?.[t.name]) != null).length === 1);
+  const cols = T.types.filter(t => !single.includes(t));
+  const rows = T.heights.filter(h => cols.some(t => num(h.prices?.[t.name]) != null));
+  if (!rows.length && !single.length) return '<div class="card">Prices coming soon — call us for today\'s prices.</div>';
   const bandFor = h => standPriceFor(T, h);
   const stands = [...new Set(rows.map(bandFor).filter(v => v != null))].map(v => `<li>Tree stand (we put it on): <b>+${money(v)}</b> for ${rows.filter(h => bandFor(h) === v).map(h => esc(h.label.replace(/\s*\(.*\)/, ''))).join(', ')}</li>`).join('');
   return `<div class="card scroll-x" id="treePrices"><h2 class="xm-script">Tree Prices</h2>
-  <table><tr><th>Height</th>${T.types.map(t => `<th>${esc(t.name)}</th>`).join('')}</tr>
-  ${rows.map(h => `<tr><td><b>${esc(h.label)}</b></td>${T.types.map(t => `<td>${num(h.prices?.[t.name]) != null ? money(h.prices[t.name]) : '—'}</td>`).join('')}</tr>`).join('')}</table>
+  ${single.map(t => { const h = T.heights.find(x => num(x.prices?.[t.name]) != null); return `<p class="xm-single"><b>${esc(t.name)}</b> (${esc(h.label.replace(/\s*\(.*\)/, ''))}): <b>${money(h.prices[t.name])}</b></p>`; }).join('')}
+  <table><tr><th>Height</th>${cols.map(t => `<th>${esc(t.name)}</th>`).join('')}</tr>
+  ${rows.map(h => `<tr><td><b>${esc(h.label)}</b></td>${cols.map(t => `<td>${num(h.prices?.[t.name]) != null ? money(h.prices[t.name]) : '—'}</td>`).join('')}</tr>`).join('')}</table>
   <h3>Add-ons</h3><ul>${stands}
   ${num(T.waterBowlPrice) != null ? `<li>Water bowl: <b>+${money(T.waterBowlPrice)}</b></li>` : ''}
-  ${num(T.flockPrice) != null ? `<li>Flocked tree (${esc(flockColors(T).join(', '))}): <b>+${money(T.flockPrice)}</b></li>` : ''}</ul></div>`;
+  ${num(T.flockPrice) != null ? `<li>Flocked tree, ${esc(flockMinLabel(T))} &amp; up (${esc(flockColors(T).join(', '))}): <b>+${money(T.flockPrice)}</b></li>` : ''}</ul></div>`;
 }
 
 /* ---------- Cart & checkout ---------- */
@@ -633,7 +635,7 @@ function aSections(p) {
 }
 function aTrees(p) {
   const T = D.trees;
-  p.innerHTML = `<div class="card">${field('Tree page enabled', T, 'enabled', 'checkbox')}${field('Intro text', T, 'intro', 'textarea')}${imgField('Delivery truck photo', T, 'truckImage')}${imgField('Top background photo', T, 'heroBg')}${imgField('Doorstep section background', T, 'doorBg')}${field('Flocking colors (comma separated)', T, 'flockColors')}
+  p.innerHTML = `<div class="card">${field('Tree page enabled', T, 'enabled', 'checkbox')}${field('Intro text', T, 'intro', 'textarea')}${imgField('Delivery truck photo', T, 'truckImage')}${imgField('Top background photo', T, 'heroBg')}${imgField('Doorstep section background', T, 'doorBg')}${field('Flocking colors (comma separated)', T, 'flockColors')}${field('Flocking starts at height (ft)', T, 'flockMinFt', 'number')}
    <div class="row"><div>${field('Stand price — we supply & put on ($)', T, 'standPrice', 'number')}</div><div>${field('Put on customer\'s own stand ($, 0 = free)', T, 'standInstallPrice', 'number')}</div></div>
    <p class="note">Stand price by height (in the price table below) overrides the general stand price.</p>
    <div class="row"><div>${field('Water bowl add-on ($, blank = hide)', T, 'waterBowlPrice', 'number')}</div><div>${field('Flocked tree add-on ($, blank = hide)', T, 'flockPrice', 'number')}</div></div></div>

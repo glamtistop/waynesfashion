@@ -120,21 +120,26 @@
   "trees": {
     "enabled": true,
     "openDate": "2026-12-01",
-    "intro": "Premium hand-selected Noble, Nordmann and Douglas firs from table-top to 10 ft. Order online, then pick up at our Altadena lot or let us bring Christmas to your doorstep.",
+    "intro": "Premium hand-selected Noble, Nordmann and Douglas firs, plus tabletop Noble firs. Order online, then pick up at our Altadena lot or let us bring Christmas to your doorstep.",
     "types": [
       {
+        "name": "Tabletop Noble Fir",
+        "description": "A 3–4 ft Noble fir — perfect for tables, desks and apartments.",
+        "image": "/images/trees/noble-fir.webp"
+      },
+      {
         "name": "Noble Fir",
-        "description": "Strong, layered branches for heavy ornaments. Table-top sizes too. Flocking in white, pink, black or blue.",
+        "description": "Strong, layered branches for heavy ornaments. 4–10 ft.",
         "image": "/images/trees/noble-fir.webp"
       },
       {
         "name": "Nordmann Fir",
-        "description": "Soft, glossy dark-green needles that hold all season. Flocking in white, pink, black or blue.",
+        "description": "Soft, glossy dark-green needles that hold all season. 8–10 ft by request.",
         "image": "/images/trees/nordmann-fir.webp"
       },
       {
         "name": "Douglas Fir",
-        "description": "Classic full shape with a sweet, fresh scent. Flocking in white, pink, black or blue.",
+        "description": "Classic full shape with a sweet, fresh scent.",
         "image": "/images/trees/douglas-fir.webp"
       }
     ],
@@ -143,7 +148,7 @@
         "label": "3–4 ft (Table Top)",
         "standPrice": "10",
         "prices": {
-          "Noble Fir": "35"
+          "Tabletop Noble Fir": "35"
         }
       },
       {
@@ -182,6 +187,14 @@
         }
       },
       {
+        "label": "8–10 ft",
+        "standPrice": "15",
+        "prices": {
+          "Noble Fir": "180",
+          "Nordmann Fir": "195"
+        }
+      },
+      {
         "label": "9–10 ft",
         "standPrice": "15",
         "prices": {
@@ -197,12 +210,7 @@
     "heroBg": "/images/trees/lights-bg.webp",
     "doorBg": "/images/trees/ornament-frame.webp",
     "flockColors": "White, Pink, Black, Blue",
-    "flockImages": {
-      "White": "/images/trees/flocked-white.webp",
-      "Pink": "/images/trees/flocked-pink.webp",
-      "Black": "/images/trees/flocked-black.webp",
-      "Blue": "/images/trees/flocked-blue.webp"
-    }
+    "flockMinFt": "5"
   },
   "fulfillment": {
     "pickupEnabled": true,
