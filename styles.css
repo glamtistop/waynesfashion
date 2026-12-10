@@ -246,3 +246,8 @@ main:focus,main:focus-visible{outline:none}
 .req-form h3{color:var(--gold);font-family:Anton,sans-serif;font-size:1.4rem;margin-top:18px}
 .quote-note .ok{margin-top:8px}
 @media(max-width:600px){#logoText .script{font-size:1.6rem}#logoText .block{font-size:1.4rem}.shop-btns .btn{flex:1 1 100%}}
+/* static top bar + starting price */
+.xm-ticker.xm-static{text-align:center;padding:10px 12px;font-weight:900;font-size:clamp(1rem,4.2vw,1.2rem);letter-spacing:1px;text-transform:uppercase;white-space:normal}
+.xm-start{font-family:Anton,sans-serif;font-size:clamp(1.3rem,5.5vw,1.8rem);letter-spacing:1px;text-transform:uppercase;margin:6px 0 0;color:#fff;text-shadow:2px 2px 0 #000}
+.xm-start b{color:var(--gold);font-weight:400}
+.xm-single{font-size:1.1rem!important;margin:4px 0 10px}.xm-single b:last-child{color:var(--gold)}
