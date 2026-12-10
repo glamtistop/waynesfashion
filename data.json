@@ -112,17 +112,17 @@
     "types": [
       {
         "name": "Noble Fir",
-        "description": "Strong, sturdy branches that hold heavy ornaments. Long-lasting, with table-top sizes available.",
+        "description": "Strong, layered branches for heavy ornaments. Table-top sizes too. Flocking in white, pink, black or blue.",
         "image": "/images/trees/noble-fir.webp"
       },
       {
         "name": "Nordmann Fir",
-        "description": "Soft, glossy dark-green needles that hold well all season. A full, elegant shape.",
+        "description": "Soft, glossy dark-green needles that hold all season. Flocking in white, pink, black or blue.",
         "image": "/images/trees/nordmann-fir.webp"
       },
       {
         "name": "Douglas Fir",
-        "description": "The classic full Christmas tree with a sweet, fresh scent. Great value for tall trees.",
+        "description": "Classic full shape with a sweet, fresh scent. Flocking in white, pink, black or blue.",
         "image": "/images/trees/douglas-fir.webp"
       }
     ],
@@ -181,9 +181,16 @@
     "standInstallPrice": "",
     "waterBowlPrice": "5",
     "flockPrice": "50",
-    "heroImage": "/images/trees/decorated.webp",
     "truckImage": "/images/trees/truck.webp",
-    "flockImage": "/images/trees/flocked.webp"
+    "heroBg": "/images/trees/lights-bg.webp",
+    "doorBg": "/images/trees/ornament-frame.webp",
+    "flockColors": "White, Pink, Black, Blue",
+    "flockImages": {
+      "White": "/images/trees/flocked-white.webp",
+      "Pink": "/images/trees/flocked-pink.webp",
+      "Black": "/images/trees/flocked-black.webp",
+      "Blue": "/images/trees/flocked-blue.webp"
+    }
   },
   "fulfillment": {
     "pickupEnabled": true,
