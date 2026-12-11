@@ -14,7 +14,8 @@
     "announcement": "🎄 Fresh Christmas trees are here! Order online for local pickup or delivery.",
     "orderEndpoint": "",
     "adminPassword": "wayne1978",
-    "quoteEmail": "printqueen3d@gmail.com"
+    "quoteEmail": "printqueen3d@gmail.com",
+    "paymentPhone": "213-936-1893"
   },
   "categories": [
     {
@@ -254,22 +255,25 @@
   },
   "payments": [
     {
-      "name": "Zelle",
-      "handle": "",
-      "qr": "",
-      "note": "Include your order number in the memo."
+      "name": "Venmo",
+      "handle": "@Waynenelson1952",
+      "qr": "/images/pay/venmo-qr.png",
+      "link": "https://venmo.com/Waynenelson1952?txn=pay&amount={amount}&note=Order%20{order}",
+      "note": "Put your order number in the note."
     },
     {
-      "name": "Venmo",
-      "handle": "",
-      "qr": "",
-      "note": "Include your order number in the note."
+      "name": "Zelle",
+      "handle": "Wayne Nelson • 626-360-9820",
+      "qr": "/images/pay/zelle-qr.png",
+      "link": "https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiV0FZTkUiLCJhY3Rpb24iOiJwYXltZW50IiwidG9rZW4iOiI2MjYzNjA5ODIwIn0=",
+      "note": "Open your bank app → Zelle → send to Wayne Nelson (626-360-9820). Put your order number in the memo."
     },
     {
       "name": "Cash App",
-      "handle": "",
-      "qr": "",
-      "note": "Include your order number in the note."
+      "handle": "$Waynenelson1952",
+      "qr": "/images/pay/cashapp-qr.png",
+      "link": "https://cash.app/$waynenelson1952/{amount}",
+      "note": "Put your order number in the note."
     },
     {
       "name": "Square (Debit / Credit Card)",
@@ -278,7 +282,7 @@
       "note": "Scan or tap the link and enter your card details on Square's secure page."
     }
   ],
-  "paymentInstructions": "Payment is required before delivery or pickup. After you pay, email your payment confirmation (screenshot) and order number to us. We'll verify it, confirm your order by text/email and coordinate your delivery window.",
+  "paymentInstructions": "Payment is required before pickup or delivery. After you pay, text a screenshot of your payment and your order number to 213-936-1893 so we can confirm your order and coordinate your pickup or delivery time.",
   "policies": {
     "privacy": "Wayne's Fashion respects your privacy.\n\nWhat we collect: your name, phone number, email, address and order details — only so we can fill and deliver your order.\n\nHow we use it: to process orders, contact you about delivery times, and send order updates by text or email. We never sell or rent your information.\n\nPayments: payments are made through Zelle, Venmo, Cash App or Square. We do not store your card details on this website.\n\nText messages: by placing an order you agree to receive order-related texts. Message and data rates may apply.\n\nQuestions? Call 626-360-9820 or visit us at 2308 N Lincoln Ave.",
     "refund": "Clothing & accessories: unworn items with tags may be returned within 14 days with receipt for exchange or store credit.\n\nCustom / screen-printed items: custom orders are made just for you and are final sale once printing begins.\n\nChristmas trees: orders may be cancelled for a full refund up to 24 hours before scheduled pickup or delivery. Once a tree is cut, netted or out for delivery it is final sale. If there is a problem with your tree, contact us within 48 hours and we'll make it right.\n\nDelivery fees are non-refundable once the delivery has been made.\n\nTo request a refund, call 626-360-9820 or visit the store."
