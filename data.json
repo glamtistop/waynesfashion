@@ -203,7 +203,7 @@
       }
     ],
     "standPrice": "15",
-    "standInstallPrice": "",
+    "standInstallPrice": "5",
     "waterBowlPrice": "5",
     "flockPrice": "50",
     "truckImage": "/images/trees/truck.webp",
