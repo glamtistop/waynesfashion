@@ -275,7 +275,7 @@ function treeOrder() {
     <div class="choices">
       <label class="choice"><input type="radio" name="stand" value="none" checked><span><b>No stand</b><span class="note">Tree only</span></span></label>
       <label class="choice"><input type="radio" name="stand" value="buy"><span><b>With stand (put on)</b><span class="note" id="standNote">We supply the stand and mount it</span></span></label>
-      <label class="choice"><input type="radio" name="stand" value="own"><span><b>Put on my own stand</b><span class="note">Bring/have your stand ready ${num(T.standInstallPrice) != null ? '+' + money(T.standInstallPrice) : ''}</span></span></label>
+      <label class="choice"><input type="radio" name="stand" value="own"><span><b>Bring my own stand</b><span class="note">Bring your stand to the lot and we'll put your fresh-cut tree on it ${num(T.standInstallPrice) != null ? '+' + money(T.standInstallPrice) : ''}</span></span></label>
     </div>
     ${num(T.waterBowlPrice) != null || num(T.flockPrice) != null ? `<h3>4. Extras</h3>
     <div class="choices">
@@ -323,7 +323,7 @@ function treeItem(f) {
   const extra = stand === 'buy' ? standPriceFor(T, h) : stand === 'own' ? num(T.standInstallPrice) : 0;
   const addOns = (flock ? num(T.flockPrice) || 0 : 0) + (bowl ? num(T.waterBowlPrice) || 0 : 0);
   const price = base == null || (stand !== 'none' && extra == null) ? null : base + (extra || 0) + addOns;
-  const standTxt = { none: 'No stand', buy: 'With stand — put on by us', own: 'Put on customer\'s own stand' }[stand];
+  const standTxt = { none: 'No stand', buy: 'With stand — put on by us', own: 'Customer\'s own stand — put on at the lot' }[stand];
   const details = [standTxt, flock && ('Flocked' + (color ? ' — ' + color : '')), bowl && 'Water bowl'].filter(Boolean).join(' • ');
   return { kind: 'tree', name: `${flock ? (color ? color + ' ' : '') + 'Flocked ' : ''}${t.name} Christmas Tree — ${h.label}`, section: 'Christmas Trees', stand: details, price, qty: Math.max(1, +$('#tqty').value || 1) };
 }
@@ -340,6 +340,7 @@ function treePriceList(T) {
   <table><tr><th>Height</th>${cols.map(t => `<th>${esc(t.name)}</th>`).join('')}</tr>
   ${rows.map(h => `<tr><td><b>${esc(h.label)}</b></td>${cols.map(t => `<td>${num(h.prices?.[t.name]) != null ? money(h.prices[t.name]) : '—'}</td>`).join('')}</tr>`).join('')}</table>
   <h3>Add-ons</h3><ul>${stands}
+  ${num(T.standInstallPrice) ? `<li>Bring your own stand (we put it on at the lot): <b>+${money(T.standInstallPrice)}</b></li>` : ''}
   ${num(T.waterBowlPrice) != null ? `<li>Water bowl: <b>+${money(T.waterBowlPrice)}</b></li>` : ''}
   ${num(T.flockPrice) != null ? `<li>Flocked tree, ${esc(flockMinLabel(T))} &amp; up (${esc(flockColors(T).join(', '))}): <b>+${money(T.flockPrice)}</b></li>` : ''}</ul></div>`;
 }
