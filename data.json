@@ -217,7 +217,7 @@
     "pickupNote": "Pick up at 2308 N Lincoln Ave, Altadena. We will message you when your order is ready.",
     "deliveryEnabled": true,
     "deliveryFee": "25",
-    "deliveryNote": "Local delivery within 5 miles of 91001 (Altadena) and 3 miles of 90015 (Downtown LA). Choose AM or PM — we'll text you available time windows and again when we're on the way.",
+    "deliveryNote": "Local delivery within 5 miles of 91001 (Altadena) and 3 miles of 90015 (Downtown LA). Deliveries are in the PM — we'll contact you with your delivery time and text you 2 hours before we arrive.",
     "deliveryZips": [
       "91001",
       "91101",

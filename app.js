@@ -391,10 +391,10 @@ function checkout() {
       <div id="zipMsg" style="margin-top:8px"></div>
     </div>
     <h3>3. Date & time</h3>
-    <p class="note">Orders must be placed at least ${F.leadHours || 24} hours in advance.</p>
-    <label for="date">Preferred date *</label><input id="date" name="date" type="date" min="${earliest}" required>
-    <div class="choices" style="margin-top:10px"><label class="choice"><input type="radio" name="ampm" value="AM" checked><span><b>AM</b><span class="note">Morning</span></span></label>
-      <label class="choice"><input type="radio" name="ampm" value="PM"><span><b>PM</b><span class="note">Afternoon / evening</span></span></label></div>
+    <p class="note">Orders must be placed at least ${F.leadHours || 24} hours in advance. Earliest available date: <b>${esc(fmtDate(earliest))}</b>.</p>
+    <label for="date" id="dateLabel">Pickup / delivery date *</label><input id="date" name="date" type="date" min="${earliest}" value="${earliest}" required>
+    <div id="dateMsg"></div>
+    <input type="hidden" name="ampm" value="">
     <p class="note" id="timeNote"></p>
     <label for="details">Delivery / order details</label><textarea id="details" name="details" placeholder="Gate code, where to leave the tree, which room, parking notes, sizes, colors..."></textarea>
     ${hasTree ? `<p class="note">Stand choice for each tree is listed in your order summary below.</p>` : ''}
@@ -406,10 +406,19 @@ function checkout() {
       <div id="coErr"></div><button class="btn" type="submit" style="width:100%;margin-top:8px">Place Order & Go to Payment →</button></div>
   </form>`;
   const f = $('#co');
+  const checkDate = () => {
+    if (f.date.value && f.date.value < earliest) {
+      f.date.value = earliest;
+      $('#dateMsg').innerHTML = '<div class="warn" role="alert">Dates within 24 hours aren\'t available. The earliest date is ' + esc(fmtDate(earliest)) + '.</div>';
+    } else if (f.date.value !== earliest) $('#dateMsg').innerHTML = '';
+  };
+  f.date.addEventListener('change', checkDate); f.date.addEventListener('input', checkDate);
   const upd = () => {
     const m = f.method.value, o = opts.find(x => x[0] === m), { sub, tba } = totals();
     $('#addr').classList.toggle('hidden', m === 'pickup');
-    $('#timeNote').textContent = m === 'delivery' ? 'After payment we will text you the available delivery windows for your AM/PM choice, and again when we are on the way.' : m === 'pickup' ? 'We will text you when your order is ready for pickup.' : 'We will email tracking once shipped.';
+    f.ampm.value = m === 'delivery' ? 'PM' : '';
+    $('#dateLabel').textContent = (m === 'delivery' ? 'Delivery date' : m === 'pickup' ? 'Pickup date' : 'Preferred ship date') + ' *';
+    $('#timeNote').innerHTML = m === 'delivery' ? '🚚 <b>Deliveries are in the PM (afternoon/evening).</b> We will contact you with your delivery time and text you <b>2 hours before</b> we arrive.' : m === 'pickup' ? 'We will text you when your order is ready for pickup.' : 'We will email tracking once shipped.';
     const z = f.zip.value.trim(); let zm = '';
     if (m === 'delivery' && z.length === 5) zm = F.deliveryZips.includes(z) ? '<div class="ok">✓ We deliver to ' + esc(z) + '</div>' : '<div class="warn">Sorry, ' + esc(z) + ' is outside our delivery area (5 mi of 91001 / 3 mi of 90015). Choose pickup' + (opts.some(x => x[0] === 'ship') ? ' or California shipping' : '') + '.</div>';
     if (m === 'ship' && f.state.value.trim() && !/^(ca|california)$/i.test(f.state.value.trim())) zm = '<div class="warn">Shipping is available within California only.</div>';
@@ -445,7 +454,7 @@ function checkout() {
   };
 }
 function orderText(o) {
-  return `ORDER ${o.id}\nPlaced: ${o.created}\n\nName: ${o.customer.name}\nPhone: ${o.customer.phone}\nEmail: ${o.customer.email}\n\nMethod: ${o.method}\n${o.address ? 'Address: ' + o.address + '\n' : ''}Date: ${fmtDate(o.date)} — ${o.ampm}\nDetails: ${o.details || '-'}\n\nItems:\n${o.items.map(i => `- ${i.qty} x ${i.name}${i.stand ? ' [' + i.stand + ']' : ''} — ${money(i.price)}`).join('\n')}\n\nSubtotal: ${money(o.subtotal)}\nDelivery/Shipping: ${money(o.fee)}\nTOTAL: ${money(o.total)}${o.priceTBA ? ' (+ amount to be confirmed)' : ''}\nPayment method: ${o.payment}`;
+  return `ORDER ${o.id}\nPlaced: ${o.created}\n\nName: ${o.customer.name}\nPhone: ${o.customer.phone}\nEmail: ${o.customer.email}\n\nMethod: ${o.method}\n${o.address ? 'Address: ' + o.address + '\n' : ''}Date: ${fmtDate(o.date)}${o.ampm ? ' — ' + o.ampm : ''}\nDetails: ${o.details || '-'}\n\nItems:\n${o.items.map(i => `- ${i.qty} x ${i.name}${i.stand ? ' [' + i.stand + ']' : ''} — ${money(i.price)}`).join('\n')}\n\nSubtotal: ${money(o.subtotal)}\nDelivery/Shipping: ${money(o.fee)}\nTOTAL: ${money(o.total)}${o.priceTBA ? ' (+ amount to be confirmed)' : ''}\nPayment method: ${o.payment}`;
 }
 async function sendOrder(o) {
   const ep = D.site.orderEndpoint;
@@ -468,7 +477,7 @@ function orderDone(id) {
     <p class="note">Put <b>${esc(o.id)}</b> in the payment memo. Other ways to pay:</p>
     <div class="pay">${D.payments.filter(x => x !== p).map(payCard).join('')}</div></div>
   <div class="card"><h3>Step 2 — Send us your payment confirmation</h3>
-    <p>Email a screenshot of your payment with your order number. We'll check the order and text you to coordinate your ${o.method.startsWith('Local') ? 'delivery window (' + esc(o.ampm) + ')' : o.method.startsWith('Pick') ? 'pickup time' : 'shipment'}.</p>
+    <p>Email a screenshot of your payment with your order number. We'll check the order and text you to coordinate your ${o.method.startsWith('Local') ? 'PM delivery time (we text you 2 hours before we arrive)' : o.method.startsWith('Pick') ? 'pickup time' : 'shipment'}.</p>
     <a class="btn" href="${mail}">📧 Email Payment Confirmation</a></div>
   <div class="card"><h3>Order summary</h3><pre class="prose" style="white-space:pre-wrap;font-family:inherit">${esc(orderText(o))}</pre>
   <button class="btn ghost small" onclick="print()">Print</button></div>`;
