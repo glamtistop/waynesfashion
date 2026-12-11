@@ -169,7 +169,7 @@ const xmHead = (kicker, title, sub) => `${kicker ? `<p class="xm-kicker">${esc(k
 function treeHome() {
   const T = D.trees, F = D.fulfillment, s = D.site, range = tAllRange(T), colors = flockColors(T);
   const startAt = Math.min(...T.types.map(t => tFrom(T, t)).filter(v => v != null));
-  const steps = [['Pick Your Tree', 'Choose the type, height and extras.'], ['Pay Online', esc(D.payments.map(p => p.name.replace(/\s*\(.*\)/, '')).join(', ')) + '.'], ['We Confirm', 'We text you to set your pickup or delivery time.'], ['Enjoy Christmas', 'Pick it up in Altadena or we bring it to your door.']];
+  const steps = [['Pick Your Tree', 'Choose the type, height and extras.'], ['Pay Online', esc(D.payments.filter(payReady).map(p => p.name.replace(/\s*\(.*\)/, '')).join(', ')) + '.'], ['We Confirm', 'We text you to set your pickup or delivery time.'], ['Enjoy Christmas', 'Pick it up in Altadena or we bring it to your door.']];
   app.innerHTML = `<div class="xm">
   <div class="xm-ticker xm-static"><span>🎄 Fresh Cut Christmas Trees 🎄</span></div>
 
@@ -399,11 +399,11 @@ function checkout() {
     <label for="details">Delivery / order details</label><textarea id="details" name="details" placeholder="Gate code, where to leave the tree, which room, parking notes, sizes, colors..."></textarea>
     ${hasTree ? `<p class="note">Stand choice for each tree is listed in your order summary below.</p>` : ''}
     <h3>4. Payment method</h3>
-    <div class="choices">${D.payments.map((p, i) => `<label class="choice"><input type="radio" name="pay" value="${i}" ${i ? '' : 'checked'}><span><b>${esc(p.name)}</b></span></label>`).join('')}</div>
+    <div class="choices">${D.payments.map((p, i) => payReady(p) ? `<label class="choice"><input type="radio" name="pay" value="${i}" ${i === D.payments.findIndex(payReady) ? 'checked' : ''}><span><b>${esc(p.name)}</b>${p.handle ? `<span class="note">${esc(p.handle)}</span>` : ''}</span></label>` : '').join('')}</div>
     <p class="note">${esc(D.paymentInstructions)}</p>
     <label class="choice" style="margin-top:12px"><input type="checkbox" name="agree" required><span>I agree to receive order texts and accept the <a href="/refund-policy/">Refund Policy</a> and <a href="/privacy-policy/">Privacy Policy</a>. *</span></label>
     <div class="summary"><div id="sumLines" class="note"></div><div class="total" id="coTotal"></div>
-      <div id="coErr"></div><button class="btn" type="submit" style="width:100%;margin-top:8px">Place Order & Go to Payment →</button></div>
+      <div id="coErr"></div><button class="btn" type="submit" id="coBtn" style="width:100%;margin-top:8px">Place Order & Go to Payment →</button></div>
   </form>`;
   const f = $('#co');
   const checkDate = () => {
@@ -414,6 +414,7 @@ function checkout() {
   };
   f.date.addEventListener('change', checkDate); f.date.addEventListener('input', checkDate);
   const upd = () => {
+    $('#coBtn').textContent = 'Place Order & Pay with ' + D.payments[+f.pay.value].name.replace(/\s*\(.*\)/, '') + ' →';
     const m = f.method.value, o = opts.find(x => x[0] === m), { sub, tba } = totals();
     $('#addr').classList.toggle('hidden', m === 'pickup');
     f.ampm.value = m === 'delivery' ? 'PM' : '';
@@ -464,27 +465,44 @@ async function sendOrder(o) {
       body: JSON.stringify({ _subject: `New order ${o.id} — ${o.customer.name}`, email: o.customer.email, order_id: o.id, order: orderText(o) }) });
   } catch { /* customer still has the email button on the confirmation page */ }
 }
+/* a payment method is offered only once it has a pay link or a QR code */
+const payReady = p => !!(p.link || p.qr || /^https?:/.test(p.handle || ''));
+function payLink(p, o) {
+  if (!p.link) return /^https?:/.test(p.handle || '') ? p.handle : '';
+  const amt = o && !o.priceTBA && o.total ? (Math.round(o.total * 100) / 100).toString() : '';
+  let u = p.link.replace('{order}', encodeURIComponent(o ? o.id : ''));
+  u = amt ? u.replace('{amount}', amt) : u.replace(/\/?\{amount\}/, '').replace(/[?&]amount=(&|$)/, '$1');
+  return u;
+}
+const smsHref = (num, body) => 'sms:+1' + String(num).replace(/\D/g, '').slice(-10) + '?&body=' + encodeURIComponent(body);
 function orderDone(id) {
   const o = load(LS_ORDERS, []).find(x => x.id === id);
   if (!o) return home();
-  const p = D.payments[o.pay] || D.payments[0];
+  const p = D.payments[o.pay] || D.payments[0], ph = D.site.paymentPhone || D.site.phone;
   const mail = `mailto:${D.site.email}?subject=${encodeURIComponent('Payment confirmation — Order ' + o.id)}&body=${encodeURIComponent(orderText(o) + '\n\n--- Please attach your payment screenshot ---')}`;
+  const what = o.method.startsWith('Local') ? 'PM delivery time (we text you 2 hours before we arrive)' : o.method.startsWith('Pick') ? 'pickup time' : 'shipment';
+  const sms = smsHref(ph, `Hi! Payment sent for order ${o.id} (${o.customer.name}) with ${p.name}${o.priceTBA ? '' : ' — ' + money(o.total)}. Screenshot attached.`);
   app.innerHTML = `<h1>Thank you, ${esc(o.customer.name.split(' ')[0])}! 🎉</h1>
   <div class="card ok"><b>Order #${esc(o.id)}</b> received. Status: <b>awaiting payment</b>. Your order is confirmed once payment is verified.</div>
-  <div class="card"><h3>Step 1 — Pay ${o.priceTBA ? '' : money(o.total)} with ${esc(p.name)}</h3>
-    ${o.priceTBA ? '<p class="warn">Some prices will be confirmed by our team — we will text/email your final total before you pay.</p>' : ''}
-    <div class="pay">${payCard(p)}</div>
-    <p class="note">Put <b>${esc(o.id)}</b> in the payment memo. Other ways to pay:</p>
-    <div class="pay">${D.payments.filter(x => x !== p).map(payCard).join('')}</div></div>
-  <div class="card"><h3>Step 2 — Send us your payment confirmation</h3>
-    <p>Email a screenshot of your payment with your order number. We'll check the order and text you to coordinate your ${o.method.startsWith('Local') ? 'PM delivery time (we text you 2 hours before we arrive)' : o.method.startsWith('Pick') ? 'pickup time' : 'shipment'}.</p>
-    <a class="btn" href="${mail}">📧 Email Payment Confirmation</a></div>
+  <div class="card paynow"><h3>Step 1 — Pay ${o.priceTBA ? '' : money(o.total)} with ${esc(p.name)}</h3>
+    ${o.priceTBA ? '<p class="warn">Some prices will be confirmed by our team — we will text your final total before you pay.</p>' : ''}
+    ${payCard(p, o, true)}
+    <p class="note">Put <b>${esc(o.id)}</b> in the payment note/memo.</p>
+    <details class="other-pay"><summary>Pay a different way</summary><div class="pay">${D.payments.filter(x => x !== p && payReady(x)).map(x => payCard(x, o)).join('')}</div></details></div>
+  <div class="card paynow"><h3>Step 2 — Text us your payment confirmation</h3>
+    <p>After you pay, text a screenshot of your payment and your order number <b>${esc(o.id)}</b> so we can confirm your order and coordinate your ${what}.</p>
+    <a class="btn big" href="${sms}">💬 Text ${esc(ph)}</a>
+    <p style="margin:10px 0 0">or call <a href="${telHref(ph)}"><b>${esc(ph)}</b></a> • <a href="${mail}">email instead</a></p></div>
   <div class="card"><h3>Order summary</h3><pre class="prose" style="white-space:pre-wrap;font-family:inherit">${esc(orderText(o))}</pre>
   <button class="btn ghost small" onclick="print()">Print</button></div>`;
 }
-function payCard(p) {
-  return `<div class="card"><b>${esc(p.name)}</b>${p.qr ? `<img src="${esc(p.qr)}" alt="${esc(p.name)} QR code">` : '<div class="qr-ph">QR code coming soon</div>'}
-  ${p.handle ? (/^https?:/.test(p.handle) ? `<a class="btn small" href="${esc(p.handle)}" target="_blank" rel="noopener">Open ${esc(p.name)}</a>` : `<div><b>${esc(p.handle)}</b></div>`) : ''}<div class="note">${esc(p.note)}</div></div>`;
+function payCard(p, o, main) {
+  const link = payLink(p, o), nm = p.name.replace(/\s*\(.*\)/, '');
+  return `<div class="card pay-card${main ? ' main' : ''}"><b class="pay-name">${esc(p.name)}</b>
+  ${link ? `<a class="btn ${main ? 'big' : 'small'}" href="${esc(link)}" target="_blank" rel="noopener">Pay${o && !o.priceTBA && o.total ? ' ' + money(o.total) : ''} with ${esc(nm)} →</a>` : ''}
+  ${p.handle ? `<div class="pay-handle">${esc(p.handle)}</div>` : ''}
+  ${p.qr ? `<img src="${esc(p.qr)}" alt="${esc(p.name)} QR code — scan to pay" class="pay-qr" loading="lazy"><div class="note">Or scan the QR code with your phone camera / app</div>` : ''}
+  <div class="note">${esc(p.note)}</div></div>`;
 }
 
 
@@ -671,8 +689,8 @@ function aDelivery(p) {
   ta.addEventListener('input', () => { F.deliveryZips = ta.value.split(/[^\d]+/).filter(z => z.length === 5); commit(); });
 }
 function aPayments(p) {
-  p.innerHTML = `<div class="card">${field('Payment instructions shown to customers', D, 'paymentInstructions', 'textarea')}</div>` +
-    D.payments.map((x, i) => `<div class="card">${field('Name', x, 'name')}${field('Handle / phone / payment link (links become a button)', x, 'handle')}${field('Note', x, 'note')}${imgField('QR code', x, 'qr')}<button class="btn small ghost" data-delpay="${i}">Delete</button></div>`).join('') +
+  p.innerHTML = `<div class="card">${field('Payment instructions shown to customers', D, 'paymentInstructions', 'textarea')}${field('Phone for payment confirmations (customers tap to text)', D.site, 'paymentPhone')}</div>` +
+    D.payments.map((x, i) => `<div class="card">${field('Name', x, 'name')}${field('Handle / name shown to customers', x, 'handle')}${field('Pay button link — use {amount} and {order} to fill them in (blank = no button)', x, 'link')}${field('Note', x, 'note')}${imgField('QR code', x, 'qr')}<button class="btn small ghost" data-delpay="${i}">Delete</button></div>`).join('') +
     `<button class="btn small" id="addPay">+ Add payment method</button>`;
   $('#addPay').onclick = () => { D.payments.push({ name: 'New method', handle: '', qr: '', note: '' }); commit(); admin(); };
   p.querySelectorAll('[data-delpay]').forEach(b => b.onclick = () => { if (confirm('Delete?')) { D.payments.splice(+b.dataset.delpay, 1); commit(); admin(); } });

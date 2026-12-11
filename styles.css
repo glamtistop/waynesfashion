@@ -251,3 +251,13 @@ main:focus,main:focus-visible{outline:none}
 .xm-start{font-family:Anton,sans-serif;font-size:clamp(1.3rem,5.5vw,1.8rem);letter-spacing:1px;text-transform:uppercase;margin:6px 0 0;color:#fff;text-shadow:2px 2px 0 #000}
 .xm-start b{color:var(--gold);font-weight:400}
 .xm-single{font-size:1.1rem!important;margin:4px 0 10px}.xm-single b:last-child{color:var(--gold)}
+/* payment page */
+.paynow{border:3px solid var(--gold);border-radius:18px;text-align:center}
+.paynow h3{font-family:Anton,sans-serif;font-size:1.5rem;color:var(--gold)}
+.pay-card{text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.pay-card.main{border:2px solid #444}
+.pay-name{font-family:Anton,sans-serif;font-size:1.4rem}
+.pay-handle{font-weight:800;font-size:1.1rem}
+.pay-qr{width:min(240px,70vw);background:#fff;border-radius:12px;padding:8px}
+.pay-card .btn.big,.paynow>.btn.big{width:100%;max-width:420px}
+.other-pay{margin-top:10px;text-align:left}.other-pay summary{cursor:pointer;font-weight:800;padding:8px 0}
