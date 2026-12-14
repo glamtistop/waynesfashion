@@ -25,7 +25,7 @@ async function init() {
   window.addEventListener('popstate', route);
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="/"]');
-    if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download')) return;
+    if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download') || a.hasAttribute('data-full') || /^\/(trees|admin\/trees)(\/|$|\?|#)/i.test(a.getAttribute('href'))) return;
     e.preventDefault(); go(a.getAttribute('href'));
   });
   chrome(); route();
@@ -57,6 +57,8 @@ function route() {
   $('#nav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
   const key = '/' + (seg ? seg + '/' : '');
   document.querySelectorAll('#nav a').forEach(x => { const on = x.getAttribute('href') === key; x.classList.toggle('active', on); on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'); });
+  if (seg.toLowerCase() === 'trees') { location.replace('/trees' + location.search + location.hash); return; }
+  if (seg === 'admin' && (parts[1] || '').toLowerCase() === 'trees') { location.replace('/admin/trees/'); return; }
   const fixed = { '': home, shop, 'christmas-trees': trees, 'request-an-item': inquiry, cart: cartPage, checkout, contact,
     'privacy-policy': () => policy('Privacy Policy', D.policies.privacy), 'refund-policy': () => policy('Refund Policy', D.policies.refund),
     order: () => orderDone(new URLSearchParams(location.search).get('id')), admin };
@@ -93,6 +95,22 @@ function home() {
       <a class="btn gold big" href="/shop/">🛍️ Shop Now</a>
     </div>
   </section>`;
+  denaBanner();
+}
+/* Christmas in DENA free-tree banner: text follows the live registration status; admins can hide it from /admin/trees/ */
+let denaStatus = null;
+async function denaBanner() {
+  try {
+    if (!denaStatus) { const r = await fetch('/api/trees/status', { cache: 'no-store' }); if (!r.ok) return; denaStatus = await r.json(); }
+    const s = denaStatus;
+    if (!s.bannerEnabled || typeof s.open !== 'boolean' || location.pathname !== '/' || $('#denaBanner')) return;
+    const el = document.createElement('a');
+    el.id = 'denaBanner'; el.className = 'dena-banner' + (s.open ? '' : ' closed'); el.href = '/trees'; el.setAttribute('data-full', '');
+    el.innerHTML = s.open
+      ? '<span class="dena-t">🎄 CHRISTMAS IN DENA — FREE CHRISTMAS TREES FOR DENA RESIDENTS</span><span class="dena-b">Register Now</span>'
+      : '<span class="dena-t">🎄 CHRISTMAS IN DENA — ALL CHRISTMAS TREES HAVE BEEN CLAIMED</span>';
+    app.prepend(el);
+  } catch (e) { /* banner is optional */ }
 }
 /* departments shown on the Shop page (Christmas trees have their own page) */
 const shopCats = () => D.categories.filter(c => !/christmas|tree/i.test(c.id + ' ' + c.title));
@@ -604,7 +622,7 @@ function admin() {
     return;
   }
   const tabs = { general: 'Site Info', sections: 'Sections & Products', trees: 'Christmas Trees', delivery: 'Delivery & Shipping', payments: 'Payments & QR', policies: 'Policies', orders: 'Orders (this device)', publish: 'Save & Publish' };
-  app.innerHTML = `<div class="admin"><h1>Admin</h1><p class="note">Changes save instantly in this browser. Use <b>Save & Publish</b> to download <code>data.json</code> and upload it to the website so everyone sees them.</p>
+  app.innerHTML = `<div class="admin"><h1>Admin</h1><p><a class="btn gold" href="/admin/trees/" data-full>🎄 Christmas in DENA — Free Tree Registrations</a></p><p class="note">Changes save instantly in this browser. Use <b>Save & Publish</b> to download <code>data.json</code> and upload it to the website so everyone sees them.</p>
   <div class="tabs">${Object.entries(tabs).map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="pane"></div></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; admin(); });
   ({ general: aGeneral, sections: aSections, trees: aTrees, delivery: aDelivery, payments: aPayments, policies: aPolicies, orders: aOrders, publish: aPublish })[tab]($('#pane'));

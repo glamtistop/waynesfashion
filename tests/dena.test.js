@@ -1,0 +1,328 @@
+/* End-to-end tests for Christmas in DENA against a real Postgres database and the real API handlers.
+   Requires TEST_DATABASE_ADMIN_URL (a Postgres URL whose user can CREATE DATABASE), e.g.
+     TEST_DATABASE_ADMIN_URL=postgres://postgres@localhost:5433/postgres npm test
+   Email (Resend) and geocoding (Census / OpenStreetMap) are replaced by local mock servers. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('http');
+const { spawn } = require('child_process');
+const path = require('path');
+const { Client } = require('pg');
+
+const ADMIN_URL = process.env.TEST_DATABASE_ADMIN_URL;
+const DB_NAME = 'dena_test_' + process.pid;
+const PORT = 3200 + (process.pid % 500), MOCK_PORT = PORT + 1;
+const BASE = `http://localhost:${PORT}`;
+const PW = 'correct horse battery';
+
+const sent = []; let failEmails = false;
+function mockServer() {
+  return http.createServer((req, res) => {
+    let b = ''; req.on('data', c => { b += c; }); req.on('end', () => {
+      const u = new URL(req.url, 'http://x');
+      if (u.pathname === '/emails') {
+        if (failEmails) { res.writeHead(500); return res.end('{"message":"boom"}'); }
+        sent.push(JSON.parse(b)); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"id":"x"}');
+      }
+      const addr = u.searchParams.get('address') || u.searchParams.get('q') || '';
+      if (/Unavailable/i.test(addr)) { res.writeHead(500); return res.end(); }
+      if (u.pathname === '/census') {
+        const coords = /Far Away/i.test(addr) ? { x: -118.5, y: 34.3 } : /Nowhere|Census Miss/i.test(addr) ? null : { x: -118.131, y: 34.188 };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ result: { addressMatches: coords ? [{ coordinates: coords, matchedAddress: addr.toUpperCase() }] : [] } }));
+      }
+      if (u.pathname === '/osm') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify(/Census Miss/i.test(addr) ? [{ lat: '34.17', lon: '-118.15', display_name: addr }] : []));
+      }
+      res.writeHead(404); res.end();
+    });
+  });
+}
+
+let server, mock, n = 0;
+const person = (o = {}) => { n++; return { firstName: 'Test', lastName: 'Person' + n.toString(26).replace(/\d/g, d => 'abcdefghij'[d]), email: `person${n}@example.com`, phone: `626555${String(1000 + n).slice(-4)}`, zip: '91001', method: 'pickup', acknowledged: true, elapsedMs: 5000, ...o }; };
+async function post(url, body, headers = {}) {
+  const r = await fetch(BASE + url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-real-ip': '10.0.' + (n % 250) + '.' + (Math.random() * 250 | 0), ...headers }, body: JSON.stringify(body) });
+  let j = null; const t = await r.text(); try { j = JSON.parse(t); } catch { j = t; }
+  return { status: r.status, body: j, headers: r.headers };
+}
+const reg = (o, h) => post('/api/trees/register', person(o), h);
+let cookie = '';
+const admin = (action, body = {}) => post('/api/trees/admin', { action, ...body }, { cookie });
+const status = async () => (await fetch(BASE + '/api/trees/status')).json();
+async function sql(q, p) { const c = new Client({ connectionString: dbUrl() }); await c.connect(); try { return (await c.query(q, p)).rows; } finally { await c.end(); } }
+const dbUrl = () => ADMIN_URL.replace(/\/[^/?]*(\?|$)/, '/' + DB_NAME + '$1');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function emailsWhere(fn, ms = 1500) { const t = Date.now(); while (Date.now() - t < ms) { const m = sent.filter(fn); if (m.length) return m; await wait(50); } return sent.filter(fn); }
+
+test.before(async () => {
+  if (!ADMIN_URL) throw new Error('Set TEST_DATABASE_ADMIN_URL');
+  const c = new Client({ connectionString: ADMIN_URL }); await c.connect();
+  await c.query(`DROP DATABASE IF EXISTS ${DB_NAME}`); await c.query(`CREATE DATABASE ${DB_NAME}`); await c.end();
+  mock = mockServer(); await new Promise(r => mock.listen(MOCK_PORT, r));
+  server = spawn(process.execPath, [path.join(__dirname, '..', 'scripts', 'dev-server.js'), String(PORT)], {
+    env: { ...process.env, DATABASE_URL: dbUrl(), ADMIN_PASSWORD: PW, SESSION_SECRET: 'test-secret', RESEND_API_KEY: 're_test',
+      RESEND_API_URL: `http://localhost:${MOCK_PORT}/emails`, ADMIN_NOTIFY_EMAIL: 'owner@example.com, staff@example.com',
+      CENSUS_GEOCODER_URL: `http://localhost:${MOCK_PORT}/census`, NOMINATIM_URL: `http://localhost:${MOCK_PORT}/osm`, GEOCODE_DISABLED: '' },
+    stdio: ['ignore', 'pipe', 'pipe'] });
+  server.stderr.on('data', d => { if (process.env.DEBUG) process.stderr.write(d); });
+  for (let i = 0; i < 50; i++) { try { await fetch(BASE + '/api/trees/status'); break; } catch { await wait(100); } }
+});
+test.after(async () => {
+  server && server.kill(); mock && mock.close();
+  await wait(200);
+  const c = new Client({ connectionString: ADMIN_URL }); await c.connect(); await c.query(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`); await c.end();
+});
+
+test('public status exposes only open/closed — never counts', async () => {
+  const s = await status();
+  assert.equal(s.open, true);
+  assert.deepEqual(Object.keys(s).sort(), ['bannerEnabled', 'open', 'turnstileSiteKey']);
+  assert.equal((await sql('SELECT total_inventory FROM dena_settings'))[0].total_inventory, 40, 'initial private inventory is exactly 40');
+});
+
+test('admin API requires authentication', async () => {
+  assert.equal((await admin('list')).status, 401);
+  assert.equal((await post('/api/trees/admin', { action: 'login', password: 'wrong' })).status, 401);
+  assert.equal((await fetch(BASE + '/api/trees/admin?export=all')).status, 401);
+  const forged = 'dena_admin=' + Buffer.from(JSON.stringify({ n: 'X', e: Date.now() + 1e7 })).toString('base64url') + '.AAAA';
+  assert.equal((await post('/api/trees/admin', { action: 'list' }, { cookie: forged })).status, 401, 'forged cookie rejected');
+  const r = await post('/api/trees/admin', { action: 'login', password: PW, name: 'Wayne' });
+  assert.equal(r.status, 200);
+  const sc = r.headers.get('set-cookie');
+  assert.match(sc, /HttpOnly/); assert.match(sc, /SameSite=Strict/);
+  cookie = sc.split(';')[0];
+  assert.equal((await admin('me')).body.name, 'Wayne');
+  const form = await fetch(BASE + '/api/trees/admin', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', cookie }, body: 'action=list' });
+  assert.equal(form.status, 415, 'non-JSON (cross-site form) posts are refused');
+});
+
+test('required-field and format validation (server-side)', async () => {
+  const r = await post('/api/trees/register', { method: 'delivery', elapsedMs: 5000 });
+  assert.equal(r.status, 422);
+  for (const f of ['firstName', 'lastName', 'email', 'phone', 'zip', 'street', 'city', 'deliveryZip', 'acknowledged']) assert.ok(r.body.errors[f], 'missing error for ' + f);
+  const bad = await reg({ email: 'nope', phone: '555-1212', zip: '9100' });
+  assert.equal(bad.status, 422); assert.ok(bad.body.errors.email && bad.body.errors.phone && bad.body.errors.zip);
+  assert.equal((await reg({ acknowledged: false })).body.errors.acknowledged !== undefined, true);
+  assert.equal((await sql('SELECT count(*)::int n FROM dena_registrations'))[0].n, 0, 'failed submissions reserve nothing');
+});
+
+test('spam protection: honeypot and too-fast submissions are rejected', async () => {
+  assert.equal((await reg({ website: 'http://spam' })).status, 400);
+  assert.equal((await reg({ elapsedMs: 300 })).status, 400);
+  assert.equal((await sql('SELECT count(*)::int n FROM dena_registrations'))[0].n, 0);
+});
+
+test('successful pickup registration: confirmation, emails, admin notification', async () => {
+  sent.length = 0;
+  const r = await reg({ firstName: 'Ana', lastName: 'Rivera', email: 'Ana.Rivera@Gmail.com', phone: '(626) 555-0101' });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.registration.status, 'Reserved');
+  assert.equal(r.body.registration.method, 'pickup');
+  assert.match(r.body.registration.confirmation, /^DENA-[A-Z0-9]{6}$/);
+  assert.equal(r.body.emailStatus, 'sent');
+  const cust = sent.find(m => m.to.includes('Ana.Rivera@gmail.com'.toLowerCase()));
+  assert.ok(cust, 'customer email sent');
+  assert.match(cust.subject, new RegExp(r.body.registration.confirmation));
+  assert.match(cust.html, /YOUR CHRISTMAS TREE HAS BEEN RESERVED!/); assert.match(cust.html, /2308 N\. Lincoln Ave\./); assert.match(cust.html, /Get Directions/); assert.match(cust.html, /Stands &amp; water bowls/i);
+  const adm = sent.find(m => m.to.includes('owner@example.com'));
+  assert.ok(adm && adm.to.includes('staff@example.com')); assert.match(adm.html, /555-0101/); assert.match(adm.subject, /pickup/);
+  assert.equal(JSON.stringify(r.body).includes('40'), false, 'response never discloses inventory');
+});
+
+test('delivery: inside 5 miles accepted; outside rejected with exact message; bad address; geocoder fallback/outage', async () => {
+  sent.length = 0;
+  const ok = await reg({ method: 'delivery', street: '2250 N Lake Ave', unit: 'Apt 4', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(ok.status, 201); assert.equal(ok.body.registration.method, 'delivery');
+  const row = (await sql(`SELECT * FROM dena_registrations WHERE confirmation=$1`, [ok.body.registration.confirmation]))[0];
+  assert.equal(row.fulfillment_status, 'delivery_requested'); assert.equal(row.address_verified, true); assert.ok(row.distance_miles < 5);
+  const adm = await emailsWhere(m => m.to.includes('owner@example.com') && /DELIVERY/.test(m.subject));
+  assert.match(adm[0].html, /2250 N Lake Ave, Apt 4, Altadena, CA 91001/);
+  const cust = sent.find(m => m.subject.includes(ok.body.registration.confirmation) && !m.to.includes('owner@example.com'));
+  assert.match(cust.html, /contact you directly to coordinate a delivery date and time/);
+
+  const far = await reg({ method: 'delivery', street: '1 Far Away Rd', city: 'Somewhere', state: 'CA', deliveryZip: '91001' });
+  assert.equal(far.status, 422); assert.equal(far.body.code, 'OUTSIDE_AREA');
+  assert.equal(far.body.error, 'We’re sorry, your address is outside our current delivery area. You may still register for pickup.');
+  const none = await reg({ method: 'delivery', street: '1 Nowhere Ln', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(none.body.code, 'ADDRESS_NOT_FOUND');
+  const fb = await reg({ method: 'delivery', street: '5 Census Miss St', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(fb.status, 201, 'OpenStreetMap fallback when Census has no match');
+  const down = await reg({ method: 'delivery', street: '9 Unavailable Way', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(down.status, 201, 'geocoder outage does not block a real registrant');
+  assert.equal((await sql(`SELECT address_verified FROM dena_registrations WHERE confirmation=$1`, [down.body.registration.confirmation]))[0].address_verified, false, 'flagged for admin to verify');
+  assert.equal((await reg({ method: 'delivery', street: '12 Main St', city: 'Reno', state: 'NV', deliveryZip: '89501' })).body.errors.state !== undefined, true);
+});
+
+test('duplicate household prevention (email, phone, address normalization)', async () => {
+  const base = await reg({ email: 'jordan.lee+trees@gmail.com', phone: '626-555-0199', method: 'delivery', street: '100 North Lincoln Avenue', unit: '#2', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(base.status, 201);
+  const variants = [
+    { email: 'JordanLee@gmail.com' },                                         // gmail dots/plus/case
+    { phone: '+1 (626) 555-0199' },                                          // phone formatting
+    { method: 'delivery', street: '100 N Lincoln Ave', unit: 'Apt 2', city: 'Altadena', state: 'CA', deliveryZip: '91001' } // same address
+  ];
+  for (const v of variants) {
+    const r = await reg(v);
+    assert.equal(r.status, 409, JSON.stringify(v)); assert.equal(r.body.code, 'DUPLICATE');
+  }
+});
+
+test('accidental double-submit with the same idempotency key creates one reservation', async () => {
+  const p = person({ idempotencyKey: 'key-double-submit-001' });
+  const [a, b] = await Promise.all([post('/api/trees/register', p), post('/api/trees/register', p)]);
+  const codes = [a.status, b.status].sort();
+  assert.ok(codes.includes(201));
+  const conf = (a.status === 201 ? a : b).body.registration.confirmation;
+  const other = a.status === 201 ? b : a;
+  assert.ok(other.status === 200 ? other.body.registration.confirmation === conf : other.body.code === 'DUPLICATE', 'second gets the same reservation or a duplicate notice');
+  const again = await post('/api/trees/register', p);
+  assert.equal(again.status, 200); assert.equal(again.body.replay, true); assert.equal(again.body.registration.confirmation, conf);
+  assert.equal((await sql(`SELECT count(*)::int n FROM dena_registrations WHERE email_norm=$1`, [p.email]))[0].n, 1);
+});
+
+test('failed confirmation email does not cancel or duplicate the reservation', async () => {
+  failEmails = true;
+  const p = person({ idempotencyKey: 'key-email-fail-0001' });
+  const r = await post('/api/trees/register', p);
+  failEmails = false;
+  assert.equal(r.status, 201); assert.equal(r.body.emailStatus, 'failed');
+  const rows = await sql(`SELECT * FROM dena_registrations WHERE email_norm=$1`, [p.email]);
+  assert.equal(rows.length, 1); assert.equal(rows[0].reservation_status, 'active'); assert.equal(rows[0].email_status, 'failed');
+  const retry = await post('/api/trees/register', p);
+  assert.equal(retry.body.registration.confirmation, r.body.registration.confirmation, 'retry returns the same reservation');
+  sent.length = 0;
+  const rs = await admin('resend', { id: rows[0].id });
+  assert.equal(rs.body.emailStatus, 'sent');
+  assert.equal((await sql('SELECT email_status FROM dena_registrations WHERE id=$1', [rows[0].id]))[0].email_status, 'sent');
+});
+
+test('simultaneous registrations never exceed 40; registration closes automatically; notifications fire once', async () => {
+  const before = (await sql(`SELECT count(*)::int n FROM dena_registrations WHERE reservation_status='active'`))[0].n;
+  sent.length = 0;
+  const N = 70;
+  const results = await Promise.all(Array.from({ length: N }, () => reg()));
+  const ok = results.filter(r => r.status === 201).length, closed = results.filter(r => r.body && r.body.code === 'CLOSED').length;
+  assert.equal(ok, 40 - before, 'exactly the remaining trees were reserved');
+  assert.equal(ok + closed, N, 'everyone else was told trees are claimed');
+  const act = (await sql(`SELECT count(*)::int n FROM dena_registrations WHERE reservation_status='active'`))[0].n;
+  assert.equal(act, 40);
+  assert.equal((await status()).open, false);
+  const late = await reg();
+  assert.equal(late.status, 409); assert.equal(late.body.code, 'CLOSED');
+  const low = await emailsWhere(m => /only 5 trees left/.test(m.subject));
+  const full = await emailsWhere(m => /all Christmas trees have been claimed/.test(m.subject));
+  assert.equal(low.length, 1, 'low-stock notice sent once at 5 remaining');
+  assert.equal(full.length, 1, 'all-claimed notice sent once');
+  const confs = await sql('SELECT confirmation FROM dena_registrations');
+  assert.equal(new Set(confs.map(c => c.confirmation)).size, confs.length, 'confirmation numbers are unique');
+  const list = await admin('list');
+  assert.equal(list.body.stats.remaining, 0); assert.equal(list.body.stats.confirmed, 40); assert.equal(list.body.settings.open, false);
+});
+
+test('cancellation restores inventory and reopens; restore is blocked when full; inventory audit', async () => {
+  const list = (await admin('list')).body;
+  const victim = list.registrations.find(r => r.reservation_status === 'active');
+  sent.length = 0;
+  const c = await admin('cancel', { id: victim.id, reason: 'duplicate household' });
+  assert.equal(c.status, 200); assert.equal(c.body.remaining, 1);
+  assert.equal((await status()).open, true, 'one tree back -> form reopens');
+  assert.ok((await emailsWhere(m => /Reservation canceled/.test(m.subject))).length === 1, 'cancel notification sent');
+  const newcomer = await reg();
+  assert.equal(newcomer.status, 201);
+  assert.equal((await status()).open, false);
+  const rs = await admin('restore', { id: victim.id });
+  assert.equal(rs.status, 409, 'cannot restore when it would exceed inventory');
+  const low = await admin('inventory', { total: 39, reason: 'test' });
+  assert.equal(low.status, 409, 'inventory cannot drop below active reservations');
+  assert.equal((await admin('inventory', { total: 41 })).status, 422, 'reason required');
+  assert.equal((await admin('inventory', { total: 41, reason: 'one more tree donated' })).status, 200);
+  assert.equal((await status()).open, true);
+  const rs2 = await admin('restore', { id: victim.id });
+  assert.equal(rs2.status, 200, 'restore succeeds once a tree is available');
+  assert.equal((await status()).open, false, 'full again after restore');
+  const after = (await admin('list')).body;
+  assert.equal(after.stats.confirmed, 41); assert.equal(after.stats.remaining, 0);
+  assert.ok(after.audit.some(x => x.action === 'inventory' && /40 → 41/.test(x.details) && x.actor === 'Wayne' && x.inventory_before === 0 && x.inventory_after === 1), 'inventory change audited');
+  assert.ok(after.audit.some(x => x.action === 'cancel' && x.inventory_before === 0 && x.inventory_after === 1));
+  assert.ok(after.audit.some(x => x.action === 'restore'));
+});
+
+test('admin edits, fulfillment statuses, contacted, delivery scheduling', async () => {
+  const L = (await admin('list')).body.registrations;
+  const p = L.find(r => r.method === 'pickup' && r.reservation_status === 'active');
+  const d = L.find(r => r.method === 'delivery' && r.reservation_status === 'active');
+  assert.equal((await admin('fulfillment', { id: p.id, status: 'delivered' })).status, 422, 'delivered is not valid for pickup');
+  assert.equal((await admin('fulfillment', { id: p.id, status: 'picked_up' })).body.registration.fulfillment_status, 'picked_up');
+  assert.equal((await admin('fulfillment', { id: d.id, status: 'delivery_scheduled' })).status, 422, 'needs a date/time');
+  const sch = await admin('fulfillment', { id: d.id, status: 'delivery_scheduled', scheduledFor: 'Tue Dec 15, 2-4 PM' });
+  assert.equal(sch.body.registration.delivery_scheduled_for, 'Tue Dec 15, 2-4 PM');
+  assert.equal((await admin('fulfillment', { id: d.id, status: 'delivered' })).body.registration.fulfillment_status, 'delivered');
+  assert.ok((await admin('contacted', { id: d.id, contacted: true })).body.registration.contacted_at);
+  const e = await admin('update', { id: p.id, fields: { firstName: 'Edited', phone: '626 555 7777', notes: 'Prefers afternoon' } });
+  assert.equal(e.body.registration.first_name, 'Edited'); assert.equal(e.body.registration.phone, '(626) 555-7777');
+  const clash = await admin('update', { id: p.id, fields: { email: d.email } });
+  assert.equal(clash.status, 409, 'edit cannot create a duplicate active household');
+  const st = (await admin('list')).body.stats;
+  assert.ok(st.completedPickups >= 1 && st.completedDeliveries >= 1);
+});
+
+test('ornament recipients: max 10, even with simultaneous selections; notification at 10', async () => {
+  sent.length = 0;
+  const L = (await admin('list')).body.registrations.filter(r => r.reservation_status === 'active');
+  const results = await Promise.all(L.slice(0, 15).map(r => admin('ornament_select', { id: r.id, selected: true })));
+  assert.equal(results.filter(r => r.status === 200).length, 10);
+  assert.equal(results.filter(r => r.status === 409).length, 5);
+  assert.equal((await sql(`SELECT count(*)::int n FROM dena_registrations WHERE ornament_selected`))[0].n, 10);
+  assert.equal((await emailsWhere(m => /All 10 custom ornament recipients/.test(m.subject))).length, 1);
+  const chosen = L.slice(0, 15).filter((_, i) => results[i].status === 200)[0];
+  const u = await admin('ornament_update', { id: chosen.id, status: 'personalization_received', personalization: 'The Rivera Family 2026' });
+  assert.equal(u.body.registration.ornament_personalization, 'The Rivera Family 2026');
+  const list = (await admin('list')).body.stats;
+  assert.equal(list.ornamentsSelected, 10); assert.equal(list.ornamentLimit, 10);
+});
+
+test('CSV exports (all, delivery, ornament) are complete and formula-safe', async () => {
+  const L = (await admin('list')).body.registrations;
+  await admin('update', { id: L[0].id, fields: { notes: '=HYPERLINK("http://evil")' } });
+  const get = async t => { const r = await fetch(BASE + '/api/trees/admin?export=' + t, { headers: { cookie } }); return { status: r.status, type: r.headers.get('content-type'), text: await r.text() }; };
+  const all = await get('all'), del = await get('delivery'), orn = await get('ornament');
+  assert.equal(all.status, 200); assert.match(all.type, /text\/csv/);
+  assert.equal(all.text.trim().split('\r\n').length, L.length + 1);
+  assert.match(all.text, /'=HYPERLINK/, 'formula injection neutralized');
+  assert.match(del.text, /Street Address/); assert.ok(del.text.trim().split('\r\n').length >= 2);
+  assert.equal(orn.text.trim().split('\r\n').length, 11, 'header + 10 recipients');
+});
+
+test('rate limiting per connection', async () => {
+  const h = { 'x-real-ip': '203.0.113.77' };
+  const codes = [];
+  for (let i = 0; i < 12; i++) codes.push((await post('/api/trees/register', { elapsedMs: 5000 }, h)).status);
+  assert.ok(codes.includes(429), 'later attempts are throttled');
+});
+
+test('manual close/reopen and banner toggle', async () => {
+  await admin('inventory', { total: 60, reason: 'room for test' });
+  assert.equal((await status()).open, true);
+  await admin('setting', { key: 'registrationOpen', value: false });
+  assert.equal((await status()).open, false);
+  assert.equal((await reg()).body.code, 'CLOSED', 'backend refuses when closed manually');
+  await admin('setting', { key: 'registrationOpen', value: true });
+  assert.equal((await status()).open, true);
+  await admin('setting', { key: 'bannerEnabled', value: false });
+  assert.equal((await status()).bannerEnabled, false);
+});
+
+test('secure deletion + launch reset leaves 40 trees and zero registrations', async () => {
+  assert.equal((await admin('purge', { confirm: 'yes' })).status, 422);
+  const r = await admin('purge', { confirm: 'DELETE ALL REGISTRATIONS', launchReset: true });
+  assert.equal(r.status, 200); assert.ok(r.body.deleted > 40);
+  assert.equal((await sql('SELECT count(*)::int n FROM dena_registrations'))[0].n, 0);
+  const s = (await sql('SELECT * FROM dena_settings'))[0];
+  assert.equal(s.total_inventory, 40); assert.equal(s.registration_open, true); assert.equal(s.banner_enabled, true);
+  assert.equal((await status()).open, true);
+  const first = await reg();
+  assert.equal(first.status, 201);
+  assert.equal((await sql('SELECT id FROM dena_registrations'))[0].id, 1, 'registration numbers restart at 1');
+});

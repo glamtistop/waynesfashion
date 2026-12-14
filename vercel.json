@@ -1,1 +1,102 @@
-{"buildCommand":"node build.js","outputDirectory":"."}
+{
+  "buildCommand": "node build.js",
+  "outputDirectory": ".",
+  "redirects": [
+    {
+      "source": "/TREES",
+      "destination": "/trees",
+      "permanent": false
+    },
+    {
+      "source": "/TREES/",
+      "destination": "/trees",
+      "permanent": false
+    },
+    {
+      "source": "/Trees",
+      "destination": "/trees",
+      "permanent": false
+    },
+    {
+      "source": "/Trees/",
+      "destination": "/trees",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/trees",
+      "destination": "/trees/index.html"
+    },
+    {
+      "source": "/admin/trees",
+      "destination": "/admin/trees/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/admin/trees(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/trees(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(fonts|images/dena)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    }
+  ]
+}

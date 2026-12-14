@@ -14,3 +14,44 @@ Works on GitHub Pages / Netlify / Vercel. Point the waynesfashion.com domain at 
 
 ## SEO
 Page titles/descriptions live in `seo.js` (fixed pages) and per-section fields in the admin. After adding or removing a section, run `node build.js` and commit so the new section gets its own indexed page. The site must be served from the domain root (custom domain, Netlify or Vercel).
+
+---
+
+## 🎄 Christmas in DENA — free tree registration (`/trees`)
+
+| What | Where |
+|---|---|
+| Public registration page | `waynesfashion.com/trees` (`trees/index.html`, `trees/trees.js`) |
+| Admin dashboard | `waynesfashion.com/admin/trees/` (`admin/trees/`) — also linked from the existing `/admin/` page |
+| API (Vercel serverless functions) | `api/trees/status.js` (public, open/closed only), `api/trees/register.js` (public), `api/trees/admin.js` (signed-in admins) |
+| Shared server code | `api/_lib/` (database, validation, emails, auth) |
+| QR codes / flyer | `images/dena/qr/`, `images/dena/christmas-in-dena-flyer.(jpg\|pdf)` |
+
+### One-time setup in Vercel (Project → Settings → Environment Variables)
+
+| Variable | Required | Value |
+|---|---|---|
+| `DATABASE_URL` | ✅ | Postgres connection string. Easiest: Vercel → Storage → Create → **Neon** (Postgres) and connect it to this project — it fills `DATABASE_URL` for you. Use the *pooled* connection string. Tables are created automatically on first use with **40 trees** of private inventory. |
+| `ADMIN_PASSWORD` | ✅ | Password for `/admin/trees/` (pick a long one). Or `ADMIN_USERS` = `Wayne:pass1;Tasha:pass2` for separate logins. |
+| `SESSION_SECRET` | ✅ | Any long random string (signs admin sessions). |
+| `RESEND_API_KEY` | ✅ for email | From resend.com (free tier is plenty). Verify the `waynesfashion.com` domain in Resend so mail isn't flagged as spam. |
+| `EMAIL_FROM` | optional | Default `Christmas in DENA <trees@waynesfashion.com>` (must be on the verified domain). |
+| `EMAIL_REPLY_TO` | optional | Default `orders@waynesfashion.com`. |
+| `ADMIN_NOTIFY_EMAIL` | ✅ for alerts | Who gets new-registration / low-stock / sold-out / cancellation / ornament alerts. Comma-separate several. |
+| `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` | optional | Cloudflare Turnstile "verify you are human" check. Without it the form still has a honeypot, timing check and per-connection rate limits. |
+
+After adding variables, redeploy. Then open `/admin/trees/`, sign in, and use **Delete registration data → Launch reset** to clear any test entries — that leaves 0 registrations and 40 trees.
+
+### How the limits are enforced
+* Every reservation runs in a Postgres transaction that locks the single settings row, counts active reservations and only inserts when one is free — so 40 can never be exceeded, even with simultaneous submissions from many serverless instances. Partial unique indexes on normalized email, phone and delivery address are a second guard against duplicate households.
+* Delivery addresses are geocoded (U.S. Census geocoder, OpenStreetMap fallback) and checked against a 5-mile straight-line radius of 2308 N. Lincoln Ave. If both geocoders are down the registration is accepted and flagged **verify** in the dashboard instead of blocking a real person.
+* Emails are sent only after the reservation is committed; a failed email never cancels or duplicates a reservation (admins can **Resend confirmation email**).
+* The public site never receives inventory numbers — `/api/trees/status` returns only `open: true/false`.
+
+### Tests
+```
+npm install
+TEST_DATABASE_ADMIN_URL=postgres://user@localhost:5432/postgres npm test
+```
+Runs the real API against a throwaway Postgres database with mock email and geocoding servers (concurrency, 40-tree limit, duplicates, delivery radius, cancellations, ornament limit, exports, auth, launch reset).
+Local preview: `DATABASE_URL=… ADMIN_PASSWORD=… node scripts/dev-server.js 3000`.

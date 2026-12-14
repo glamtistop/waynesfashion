@@ -1,0 +1,425 @@
+/* Christmas in DENA — reservation logic. Every inventory-changing operation locks the single settings row
+   (SELECT … FOR UPDATE) inside a transaction, so concurrent requests are serialized and active reservations
+   can never exceed the authorized inventory. Partial unique indexes are a second guard against duplicates. */
+const crypto = require('crypto');
+const { EVENT, config } = require('./config');
+const { tx, query } = require('./db');
+const V = require('./validate');
+const mail = require('./email');
+
+const ALPH = 'ACDEFGHJKMNPQRTUVWXY3479';
+const newConfirmation = () => { const b = crypto.randomBytes(6); let s = ''; for (const x of b) s += ALPH[x % ALPH.length]; return 'DENA-' + s; };
+
+const FULFILL_LABEL = { awaiting_pickup: 'Awaiting Pickup', delivery_requested: 'Delivery Requested', delivery_scheduled: 'Delivery Scheduled', picked_up: 'Picked Up', delivered: 'Delivered' };
+const ORNAMENT_STATUSES = ['none', 'selected', 'contacted', 'personalization_received', 'in_production', 'completed'];
+const err = (status, body) => ({ status, body });
+
+function publicView(r) {
+  return {
+    confirmation: r.confirmation, firstName: r.first_name, lastName: r.last_name, method: r.method,
+    status: r.reservation_status === 'active' ? 'Reserved' : 'Canceled',
+    fulfillment: FULFILL_LABEL[r.fulfillment_status]
+  };
+}
+
+async function lockSettings(c) {
+  const s = (await c.query('SELECT * FROM dena_settings WHERE id = 1 FOR UPDATE')).rows[0];
+  const active = +(await c.query(`SELECT count(*) AS n FROM dena_registrations WHERE reservation_status = 'active'`)).rows[0].n;
+  return { s, active, remaining: s.total_inventory - active };
+}
+
+/* Keeps the one-time notification flags in step with the remaining count; returns the notifications to send. */
+async function applyFlags(c, s, remaining) {
+  const out = [];
+  let low = s.low_stock_notified, full = s.full_notified;
+  if (remaining <= 0 && !full) { full = true; out.push({ type: 'full', total: s.total_inventory }); }
+  else if (remaining > 0 && full) full = false;
+  if (remaining > 0 && remaining <= EVENT.lowStockThreshold && !low) { low = true; out.push({ type: 'low', remaining }); }
+  else if (remaining > EVENT.lowStockThreshold && low) low = false;
+  if (remaining <= 0 && !low) low = true; // went straight to zero: the "full" message covers it
+  if (low !== s.low_stock_notified || full !== s.full_notified)
+    await c.query('UPDATE dena_settings SET low_stock_notified = $1, full_notified = $2, updated_at = now() WHERE id = 1', [low, full]);
+  return out;
+}
+
+async function audit(c, actor, action, regId, before, after, details) {
+  await c.query('INSERT INTO dena_audit (actor, action, registration_id, inventory_before, inventory_after, details) VALUES ($1,$2,$3,$4,$5,$6)',
+    [actor, action, regId ?? null, before ?? null, after ?? null, details ?? null]);
+}
+
+async function sendInventoryNotices(list) {
+  await Promise.allSettled(list.map(n => mail.sendAdmin(n.type === 'full' ? mail.adminFull(n.total) : mail.adminLowStock(n.remaining))));
+}
+
+/* ---------------- Public ---------------- */
+
+async function publicStatus() {
+  const r = await query(`SELECT s.registration_open, s.banner_enabled, s.total_inventory,
+    (SELECT count(*) FROM dena_registrations WHERE reservation_status = 'active') AS active FROM dena_settings s WHERE id = 1`);
+  const s = r.rows[0];
+  return { open: s.registration_open && +s.active < s.total_inventory, bannerEnabled: s.banner_enabled };
+}
+
+async function verifyTurnstile(token, ip) {
+  const secret = config().turnstileSecret;
+  if (!secret) return true;
+  if (!token) return false;
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ secret, response: String(token), remoteip: ip }) });
+    return !!(await r.json()).success;
+  } catch { return false; }
+}
+
+async function register(body, ctx = {}) {
+  const geocode = ctx.geocode || V.geocode;
+  // Spam protection: hidden honeypot field + minimum fill time + optional Cloudflare Turnstile + per-IP rate limits
+  if (body.website) return err(400, { code: 'SPAM', error: 'We could not submit your registration. Please refresh the page and try again.' });
+  if (ctx.ipHash) { // every attempt counts, valid or not
+    const { rateLimit } = require('./http');
+    const okShort = await rateLimit('reg10:' + ctx.ipHash, 10, 600), okDay = await rateLimit('regday:' + ctx.ipHash, 60, 86400);
+    if (!okShort || !okDay) return err(429, { code: 'RATE_LIMIT', error: 'Too many attempts from this connection. Please wait a few minutes and try again, or call ' + EVENT.phone + '.' });
+  }
+  if (!(Number(body.elapsedMs) >= 2500)) return err(400, { code: 'TOO_FAST', error: 'Please take a moment to review your information, then press the button again.' });
+  if (!(await verifyTurnstile(body.turnstileToken, ctx.ip))) return err(400, { code: 'CAPTCHA', error: 'Please complete the “verify you are human” check and try again.' });
+
+  const { ok, errors, value: v } = V.validateRegistration(body);
+  if (!ok) return err(422, { code: 'INVALID', error: 'Please correct the highlighted fields.', errors });
+
+  let geo = null;
+  if (v.method === 'delivery') {
+    geo = config().geocodeDisabled ? { status: 'unavailable' } : await geocode(v.street, v.city, v.state, v.deliveryZip);
+    if (geo.status === 'not_found')
+      return err(422, { code: 'ADDRESS_NOT_FOUND', error: 'We couldn’t find that address. Please check the street address, city and ZIP code — or register for pickup.', errors: { street: 'We couldn’t find this address. Please double-check it.' } });
+    if (geo.status === 'found') {
+      const rad = V.checkRadius(geo);
+      geo.miles = rad.miles;
+      if (!rad.inside) return err(422, { code: 'OUTSIDE_AREA', error: 'We’re sorry, your address is outside our current delivery area. You may still register for pickup.' });
+    }
+  }
+
+  const key = /^[A-Za-z0-9-]{8,64}$/.test(String(body.idempotencyKey || '')) ? String(body.idempotencyKey) : null;
+  let result;
+  try {
+    result = await tx(async c => {
+      if (key) {
+        const prev = (await c.query('SELECT * FROM dena_registrations WHERE idempotency_key = $1', [key])).rows[0];
+        if (prev && prev.email_norm === v.emailNorm) return { replay: true, row: prev };
+        if (prev) return { conflict: true };
+      }
+      const { s, active } = await lockSettings(c);
+      if (!s.registration_open || active >= s.total_inventory) return { closed: true };
+      const dup = (await c.query(`SELECT id FROM dena_registrations WHERE reservation_status = 'active'
+        AND (email_norm = $1 OR phone_norm = $2 OR ($3::text IS NOT NULL AND address_norm = $3)) LIMIT 1`, [v.emailNorm, v.phoneNorm, v.addressNorm])).rows[0];
+      if (dup) return { duplicate: true };
+      let conf;
+      do { conf = newConfirmation(); } while ((await c.query('SELECT 1 FROM dena_registrations WHERE confirmation = $1', [conf])).rowCount);
+      const row = (await c.query(`INSERT INTO dena_registrations
+        (confirmation, first_name, last_name, email, email_norm, phone, phone_norm, zip, method, street, unit, city, state, delivery_zip, address_norm,
+         lat, lng, distance_miles, address_verified, geocode_source, fulfillment_status, idempotency_key, ip_hash)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING *`,
+        [conf, v.firstName, v.lastName, v.email, v.emailNorm, v.phone, v.phoneNorm, v.zip, v.method,
+         v.method === 'delivery' ? v.street : null, v.method === 'delivery' ? (v.unit || null) : null, v.method === 'delivery' ? v.city : null,
+         v.method === 'delivery' ? v.state : null, v.method === 'delivery' ? v.deliveryZip : null, v.addressNorm,
+         geo && geo.status === 'found' ? geo.lat : null, geo && geo.status === 'found' ? geo.lng : null, geo && geo.miles != null ? geo.miles : null,
+         geo ? geo.status === 'found' : null, geo ? (geo.source || geo.status) : null,
+         v.method === 'delivery' ? 'delivery_requested' : 'awaiting_pickup', key, ctx.ipHash || null])).rows[0];
+      const remaining = s.total_inventory - active - 1;
+      await audit(c, 'public', 'reserve', row.id, remaining + 1, remaining, row.confirmation + (v.method === 'delivery' ? ' (delivery)' : ' (pickup)'));
+      const notices = await applyFlags(c, s, remaining);
+      return { row, remaining, notices };
+    });
+  } catch (e) {
+    if (e.code === '23505') return err(409, { code: 'DUPLICATE', error: dupMessage() });
+    throw e;
+  }
+  if (result.conflict) return err(409, { code: 'RETRY', error: 'Please refresh the page and submit again.' });
+  if (result.closed) return err(409, { code: 'CLOSED', error: 'All Christmas trees have been claimed.' });
+  if (result.duplicate) return err(409, { code: 'DUPLICATE', error: dupMessage() });
+  if (result.replay) return err(200, { ok: true, replay: true, registration: publicView(result.row), emailStatus: result.row.email_status });
+
+  // Emails go out after the reservation is committed; a failed email never cancels or duplicates the reservation.
+  const r = result.row;
+  const [cust] = await Promise.allSettled([
+    mail.send(r.email, mail.customerConfirmation(r)),
+    mail.sendAdmin(mail.adminNewRegistration(r, result.remaining)),
+    sendInventoryNotices(result.notices)
+  ]);
+  const emailStatus = cust.status === 'fulfilled' ? cust.value.status : 'failed';
+  await query('UPDATE dena_registrations SET email_status = $1 WHERE id = $2', [emailStatus, r.id]).catch(() => {});
+  return err(201, { ok: true, registration: publicView(r), emailStatus });
+}
+const dupMessage = () => `Our records show this household has already reserved a Christmas tree (one tree per household). If you think this is a mistake, please call ${EVENT.phone}.`;
+
+/* ---------------- Admin ---------------- */
+
+async function adminList() {
+  const [regs, settings, auditRows] = await Promise.all([
+    query('SELECT * FROM dena_registrations ORDER BY id'),
+    query('SELECT * FROM dena_settings WHERE id = 1'),
+    query('SELECT * FROM dena_audit ORDER BY id DESC LIMIT 500')
+  ]);
+  const s = settings.rows[0], R = regs.rows, act = R.filter(r => r.reservation_status === 'active');
+  const stats = {
+    totalInventory: s.total_inventory, confirmed: act.length, remaining: s.total_inventory - act.length,
+    pickupRequests: act.filter(r => r.method === 'pickup').length, deliveryRequests: act.filter(r => r.method === 'delivery').length,
+    completedPickups: act.filter(r => r.fulfillment_status === 'picked_up').length, completedDeliveries: act.filter(r => r.fulfillment_status === 'delivered').length,
+    ornamentsSelected: act.filter(r => r.ornament_selected).length, ornamentLimit: EVENT.ornamentLimit,
+    canceled: R.length - act.length, emailFailures: act.filter(r => r.email_status === 'failed').length
+  };
+  return { stats, settings: { registrationOpen: s.registration_open, bannerEnabled: s.banner_enabled, open: s.registration_open && act.length < s.total_inventory },
+    registrations: R.map(adminRow), audit: auditRows.rows };
+}
+function adminRow(r) {
+  const { ip_hash, idempotency_key, email_norm, address_norm, ...rest } = r;
+  return rest;
+}
+
+async function getRow(c, id, lock = true) {
+  const r = (await c.query(`SELECT * FROM dena_registrations WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`, [+id])).rows[0];
+  if (!r) throw Object.assign(new Error('Registration not found.'), { status: 404 });
+  return r;
+}
+
+const EDITABLE = { firstName: 'first_name', lastName: 'last_name', email: 'email', phone: 'phone', zip: 'zip', method: 'method', street: 'street', unit: 'unit',
+  city: 'city', state: 'state', deliveryZip: 'delivery_zip', notes: 'notes', deliveryScheduledFor: 'delivery_scheduled_for' };
+
+async function adminUpdate(id, f, actor) {
+  try {
+    return await tx(async c => {
+      const r = await getRow(c, id);
+      const n = { ...r };
+      for (const [k, col] of Object.entries(EDITABLE)) if (f[k] !== undefined) n[col] = V.clean(f[k], k === 'notes' ? 2000 : 160) || null;
+      if (!n.first_name || !n.last_name) throw Object.assign(new Error('First and last name are required.'), { status: 422 });
+      n.email = String(n.email || '').toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(n.email)) throw Object.assign(new Error('Please enter a valid email.'), { status: 422 });
+      const ph = V.normPhone(n.phone || '');
+      if (ph.length !== 10) throw Object.assign(new Error('Please enter a valid 10-digit phone number.'), { status: 422 });
+      if (!/^\d{5}$/.test(n.zip || '')) throw Object.assign(new Error('Please enter a valid 5-digit ZIP.'), { status: 422 });
+      if (!['pickup', 'delivery'].includes(n.method)) n.method = r.method;
+      n.phone = V.fmtPhone(ph); n.phone_norm = ph; n.email_norm = V.normEmail(n.email);
+      if (n.method === 'delivery') {
+        if (!n.street || !n.city) throw Object.assign(new Error('Delivery needs a street address and city.'), { status: 422 });
+        n.state = n.state || 'CA'; n.delivery_zip = n.delivery_zip || n.zip;
+        n.address_norm = V.normAddress(n.street, n.unit, n.delivery_zip);
+        if (n.address_norm !== r.address_norm) { n.address_verified = null; n.geocode_source = 'admin'; n.lat = n.lng = n.distance_miles = null; }
+        if (n.fulfillment_status === 'awaiting_pickup') n.fulfillment_status = 'delivery_requested';
+        if (n.delivery_scheduled_for && n.fulfillment_status === 'delivery_requested') n.fulfillment_status = 'delivery_scheduled';
+        if (!n.delivery_scheduled_for && n.fulfillment_status === 'delivery_scheduled') n.fulfillment_status = 'delivery_requested';
+      } else {
+        n.address_norm = null; n.delivery_scheduled_for = null;
+        if (['delivery_requested', 'delivery_scheduled'].includes(n.fulfillment_status)) n.fulfillment_status = 'awaiting_pickup';
+        if (n.fulfillment_status === 'delivered') n.fulfillment_status = 'picked_up';
+      }
+      const changed = Object.values(EDITABLE).filter(col => (r[col] ?? null) !== (n[col] ?? null));
+      const row = (await c.query(`UPDATE dena_registrations SET first_name=$2,last_name=$3,email=$4,email_norm=$5,phone=$6,phone_norm=$7,zip=$8,method=$9,
+        street=$10,unit=$11,city=$12,state=$13,delivery_zip=$14,address_norm=$15,notes=$16,delivery_scheduled_for=$17,fulfillment_status=$18,
+        address_verified=$19,geocode_source=$20,lat=$21,lng=$22,distance_miles=$23,updated_at=now() WHERE id=$1 RETURNING *`,
+        [r.id, n.first_name, n.last_name, n.email, n.email_norm, n.phone, n.phone_norm, n.zip, n.method,
+         n.method === 'delivery' ? n.street : null, n.method === 'delivery' ? n.unit : null, n.method === 'delivery' ? n.city : null,
+         n.method === 'delivery' ? n.state : null, n.method === 'delivery' ? n.delivery_zip : null, n.address_norm, n.notes, n.delivery_scheduled_for,
+         n.fulfillment_status, n.method === 'delivery' ? n.address_verified : null, n.method === 'delivery' ? n.geocode_source : null,
+         n.method === 'delivery' ? n.lat : null, n.method === 'delivery' ? n.lng : null, n.method === 'delivery' ? n.distance_miles : null])).rows[0];
+      if (changed.length) await audit(c, actor, 'edit', r.id, null, null, `${r.confirmation}: ${changed.join(', ')}`);
+      return { ok: true, registration: adminRow(row) };
+    });
+  } catch (e) {
+    if (e.code === '23505') throw Object.assign(new Error('Another active reservation already uses this email, phone number or delivery address.'), { status: 409 });
+    throw e;
+  }
+}
+
+const VALID_FOR = { pickup: ['awaiting_pickup', 'picked_up'], delivery: ['delivery_requested', 'delivery_scheduled', 'delivered'] };
+async function adminSetFulfillment(id, status, actor, scheduledFor) {
+  return tx(async c => {
+    const r = await getRow(c, id);
+    if (r.reservation_status !== 'active') throw Object.assign(new Error('This reservation is canceled. Restore it first.'), { status: 409 });
+    if (!VALID_FOR[r.method].includes(status)) throw Object.assign(new Error(`“${FULFILL_LABEL[status] || status}” does not apply to a ${r.method} reservation.`), { status: 422 });
+    const sched = status === 'delivery_scheduled' ? (V.clean(scheduledFor, 120) || r.delivery_scheduled_for) : r.delivery_scheduled_for;
+    if (status === 'delivery_scheduled' && !sched) throw Object.assign(new Error('Enter the delivery date and time to schedule it.'), { status: 422 });
+    const row = (await c.query(`UPDATE dena_registrations SET fulfillment_status=$2, delivery_scheduled_for=$3,
+      fulfilled_at = CASE WHEN $2 IN ('picked_up','delivered') THEN now() ELSE NULL END, updated_at=now() WHERE id=$1 RETURNING *`, [r.id, status, sched])).rows[0];
+    await audit(c, actor, 'status', r.id, null, null, `${r.confirmation}: ${FULFILL_LABEL[r.fulfillment_status]} → ${FULFILL_LABEL[status]}${status === 'delivery_scheduled' ? ' (' + sched + ')' : ''}`);
+    return { ok: true, registration: adminRow(row) };
+  });
+}
+
+async function adminContacted(id, contacted, actor) {
+  return tx(async c => {
+    const r = await getRow(c, id);
+    const row = (await c.query(`UPDATE dena_registrations SET contacted_at = ${contacted ? 'now()' : 'NULL'}, updated_at=now() WHERE id=$1 RETURNING *`, [r.id])).rows[0];
+    await audit(c, actor, contacted ? 'contacted' : 'uncontacted', r.id, null, null, r.confirmation);
+    return { ok: true, registration: adminRow(row) };
+  });
+}
+
+async function adminCancel(id, reason, actor) {
+  const out = await tx(async c => {
+    const { s, remaining } = await lockSettings(c);
+    const r = await getRow(c, id);
+    if (r.reservation_status !== 'active') throw Object.assign(new Error('This reservation is already canceled.'), { status: 409 });
+    const row = (await c.query(`UPDATE dena_registrations SET reservation_status='canceled', canceled_at=now(), cancel_reason=$2,
+      ornament_selected=false, ornament_status='none', updated_at=now() WHERE id=$1 RETURNING *`, [r.id, V.clean(reason, 300) || null])).rows[0];
+    await audit(c, actor, 'cancel', r.id, remaining, remaining + 1, `${r.confirmation}${reason ? ': ' + V.clean(reason, 300) : ''}`);
+    await applyFlags(c, s, remaining + 1);
+    await resetOrnamentFlag(c);
+    return { row, remaining: remaining + 1 };
+  });
+  await mail.sendAdmin(mail.adminCanceled(out.row, actor, out.row.cancel_reason, out.remaining)).catch(() => {});
+  return { ok: true, registration: adminRow(out.row), remaining: out.remaining };
+}
+
+async function adminRestore(id, actor) {
+  let out;
+  try {
+    out = await tx(async c => {
+      const { s, remaining } = await lockSettings(c);
+      const r = await getRow(c, id);
+      if (r.reservation_status === 'active') throw Object.assign(new Error('This reservation is already active.'), { status: 409 });
+      if (remaining <= 0) throw Object.assign(new Error('No trees are available to restore this reservation. Increase the inventory first.'), { status: 409 });
+      const row = (await c.query(`UPDATE dena_registrations SET reservation_status='active', canceled_at=NULL, cancel_reason=NULL, updated_at=now() WHERE id=$1 RETURNING *`, [r.id])).rows[0];
+      await audit(c, actor, 'restore', r.id, remaining, remaining - 1, r.confirmation);
+      return { row, notices: await applyFlags(c, s, remaining - 1) };
+    });
+  } catch (e) {
+    if (e.code === '23505') throw Object.assign(new Error('Another active reservation already uses this email, phone number or address.'), { status: 409 });
+    throw e;
+  }
+  await sendInventoryNotices(out.notices);
+  return { ok: true, registration: adminRow(out.row) };
+}
+
+async function adminSetInventory(total, reason, actor) {
+  total = Number(total);
+  if (!Number.isInteger(total) || total < 0 || total > 5000) throw Object.assign(new Error('Inventory must be a whole number.'), { status: 422 });
+  if (!V.clean(reason)) throw Object.assign(new Error('Please enter a reason for the inventory change (it is recorded in the audit history).'), { status: 422 });
+  const out = await tx(async c => {
+    const { s, active, remaining } = await lockSettings(c);
+    if (total < active) throw Object.assign(new Error(`Inventory can’t be lower than the ${active} active reservations. Cancel reservations first.`), { status: 409 });
+    await c.query('UPDATE dena_settings SET total_inventory=$1, updated_at=now() WHERE id=1', [total]);
+    const after = total - active;
+    await audit(c, actor, 'inventory', null, remaining, after, `Total ${s.total_inventory} → ${total}: ${V.clean(reason, 300)}`);
+    return { notices: await applyFlags(c, { ...s, total_inventory: total }, after) };
+  });
+  await sendInventoryNotices(out.notices);
+  return { ok: true };
+}
+
+async function adminSetting(key, value, actor) {
+  const col = { registrationOpen: 'registration_open', bannerEnabled: 'banner_enabled' }[key];
+  if (!col) throw Object.assign(new Error('Unknown setting.'), { status: 422 });
+  return tx(async c => {
+    const { remaining } = await lockSettings(c);
+    await c.query(`UPDATE dena_settings SET ${col}=$1, updated_at=now() WHERE id=1`, [!!value]);
+    await audit(c, actor, key === 'registrationOpen' ? (value ? 'registration_reopened' : 'registration_closed') : (value ? 'banner_on' : 'banner_off'), null, remaining, remaining, null);
+    return { ok: true };
+  });
+}
+
+async function resetOrnamentFlag(c) {
+  const n = +(await c.query(`SELECT count(*) n FROM dena_registrations WHERE ornament_selected AND reservation_status='active'`)).rows[0].n;
+  if (n < EVENT.ornamentLimit) await c.query('UPDATE dena_settings SET ornaments_full_notified=false WHERE id=1 AND ornaments_full_notified');
+  return n;
+}
+
+async function adminOrnamentSelect(id, selected, actor) {
+  const out = await tx(async c => {
+    const { s } = await lockSettings(c);
+    const r = await getRow(c, id);
+    if (selected) {
+      if (r.reservation_status !== 'active') throw Object.assign(new Error('Only active reservations can receive an ornament.'), { status: 409 });
+      if (r.ornament_selected) return { row: r };
+      const n = +(await c.query(`SELECT count(*) n FROM dena_registrations WHERE ornament_selected AND reservation_status='active'`)).rows[0].n;
+      if (n >= EVENT.ornamentLimit) throw Object.assign(new Error(`All ${EVENT.ornamentLimit} ornament recipients are already selected.`), { status: 409 });
+      const row = (await c.query(`UPDATE dena_registrations SET ornament_selected=true, ornament_status='selected', updated_at=now() WHERE id=$1 RETURNING *`, [r.id])).rows[0];
+      await audit(c, actor, 'ornament_select', r.id, null, null, `${r.confirmation} (${n + 1} of ${EVENT.ornamentLimit})`);
+      let full = null;
+      if (n + 1 >= EVENT.ornamentLimit && !s.ornaments_full_notified) {
+        await c.query('UPDATE dena_settings SET ornaments_full_notified=true WHERE id=1');
+        full = (await c.query(`SELECT * FROM dena_registrations WHERE ornament_selected AND reservation_status='active' ORDER BY id`)).rows;
+      }
+      return { row, full };
+    }
+    const row = (await c.query(`UPDATE dena_registrations SET ornament_selected=false, ornament_status='none', updated_at=now() WHERE id=$1 RETURNING *`, [r.id])).rows[0];
+    await audit(c, actor, 'ornament_unselect', r.id, null, null, r.confirmation);
+    await resetOrnamentFlag(c);
+    return { row };
+  });
+  if (out.full) await mail.sendAdmin(mail.adminOrnamentsFull(out.full)).catch(() => {});
+  return { ok: true, registration: adminRow(out.row) };
+}
+
+async function adminOrnamentUpdate(id, status, personalization, actor) {
+  if (!ORNAMENT_STATUSES.includes(status) || status === 'none') throw Object.assign(new Error('Unknown ornament status.'), { status: 422 });
+  return tx(async c => {
+    const r = await getRow(c, id);
+    if (!r.ornament_selected) throw Object.assign(new Error('Select this person as an ornament recipient first.'), { status: 409 });
+    const p = personalization === undefined ? r.ornament_personalization : (V.clean(personalization, 500) || null);
+    const row = (await c.query(`UPDATE dena_registrations SET ornament_status=$2, ornament_personalization=$3, updated_at=now() WHERE id=$1 RETURNING *`, [r.id, status, p])).rows[0];
+    await audit(c, actor, 'ornament_status', r.id, null, null, `${r.confirmation}: ${status}`);
+    return { ok: true, registration: adminRow(row) };
+  });
+}
+
+async function adminResend(id, actor) {
+  const r = (await query('SELECT * FROM dena_registrations WHERE id=$1', [+id])).rows[0];
+  if (!r) throw Object.assign(new Error('Registration not found.'), { status: 404 });
+  const res = await mail.send(r.email, mail.customerConfirmation(r));
+  await query('UPDATE dena_registrations SET email_status=$2 WHERE id=$1', [r.id, res.status]);
+  await query('INSERT INTO dena_audit (actor, action, registration_id, details) VALUES ($1,$2,$3,$4)', [actor, 'resend_email', r.id, `${r.confirmation}: ${res.status}`]);
+  return { ok: res.status === 'sent', emailStatus: res.status };
+}
+
+const PURGE_PHRASE = 'DELETE ALL REGISTRATIONS';
+async function adminPurge(confirmText, opts, actor) {
+  if (confirmText !== PURGE_PHRASE) throw Object.assign(new Error(`Type ${PURGE_PHRASE} to confirm.`), { status: 422 });
+  return tx(async c => {
+    await lockSettings(c);
+    const n = +(await c.query('SELECT count(*) n FROM dena_registrations')).rows[0].n;
+    await c.query('TRUNCATE dena_registrations RESTART IDENTITY');
+    await c.query('DELETE FROM dena_rate_limits');
+    if (opts.launchReset) {
+      await c.query('TRUNCATE dena_audit RESTART IDENTITY');
+      await c.query(`UPDATE dena_settings SET total_inventory=$1, registration_open=true, banner_enabled=true, low_stock_notified=false, full_notified=false,
+        ornaments_full_notified=false, updated_at=now() WHERE id=1`, [EVENT.initialInventory]);
+    } else {
+      await c.query('UPDATE dena_settings SET low_stock_notified=false, full_notified=false, ornaments_full_notified=false, updated_at=now() WHERE id=1');
+    }
+    const t = (await c.query('SELECT total_inventory FROM dena_settings WHERE id=1')).rows[0].total_inventory;
+    await audit(c, actor, opts.launchReset ? 'launch_reset' : 'purge', null, null, t, `Deleted ${n} registration record(s)` + (opts.launchReset ? `; inventory reset to ${EVENT.initialInventory}` : ''));
+    return { ok: true, deleted: n };
+  });
+}
+
+/* ---------------- CSV exports ---------------- */
+const csvCell = v => { let s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const la = d => d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }) : '';
+function statusLabel(r) { return r.reservation_status === 'canceled' ? 'Canceled' : 'Reserved'; }
+
+async function exportCsv(type) {
+  const R = (await query('SELECT * FROM dena_registrations ORDER BY id')).rows;
+  let cols, rows;
+  if (type === 'delivery') {
+    rows = R.filter(r => r.method === 'delivery' && r.reservation_status === 'active');
+    cols = [['Registration #', r => r.id], ['Confirmation #', r => r.confirmation], ['First Name', r => r.first_name], ['Last Name', r => r.last_name],
+      ['Phone', r => r.phone], ['Email', r => r.email], ['Street Address', r => r.street], ['Apt/Unit', r => r.unit], ['City', r => r.city], ['State', r => r.state],
+      ['ZIP', r => r.delivery_zip], ['Distance (mi)', r => r.distance_miles], ['Address Verified', r => r.address_verified === true ? 'Yes' : r.address_verified === false ? 'NO - check' : 'Admin entered'],
+      ['Map Link', r => mail.mapsLink(r)], ['Fulfillment Status', r => FULFILL_LABEL[r.fulfillment_status]], ['Scheduled For', r => r.delivery_scheduled_for],
+      ['Contacted', r => la(r.contacted_at)], ['Internal Notes', r => r.notes]];
+  } else if (type === 'ornament') {
+    rows = R.filter(r => r.ornament_selected && r.reservation_status === 'active');
+    cols = [['Registration #', r => r.id], ['Confirmation #', r => r.confirmation], ['First Name', r => r.first_name], ['Last Name', r => r.last_name],
+      ['Phone', r => r.phone], ['Email', r => r.email], ['ZIP', r => r.zip], ['Ornament Status', r => r.ornament_status], ['Personalization', r => r.ornament_personalization], ['Internal Notes', r => r.notes]];
+  } else {
+    rows = R;
+    cols = [['Registration #', r => r.id], ['Registered (Pacific)', r => la(r.created_at)], ['Confirmation #', r => r.confirmation], ['First Name', r => r.first_name],
+      ['Last Name', r => r.last_name], ['Email', r => r.email], ['Phone', r => r.phone], ['ZIP', r => r.zip], ['Pickup/Delivery', r => r.method === 'delivery' ? 'Delivery' : 'Pickup'],
+      ['Delivery Address', r => r.method === 'delivery' ? mail.fullAddress(r) : ''], ['Reservation Status', statusLabel], ['Fulfillment Status', r => FULFILL_LABEL[r.fulfillment_status]],
+      ['Delivery Scheduled For', r => r.delivery_scheduled_for], ['Contacted', r => la(r.contacted_at)], ['Ornament Recipient', r => r.ornament_selected ? 'Yes' : ''],
+      ['Ornament Status', r => r.ornament_selected ? r.ornament_status : ''], ['Confirmation Email', r => r.email_status], ['Canceled', r => la(r.canceled_at)], ['Cancel Reason', r => r.cancel_reason], ['Internal Notes', r => r.notes]];
+  }
+  return '﻿' + [cols.map(c => csvCell(c[0])).join(','), ...rows.map(r => cols.map(c => csvCell(c[1](r))).join(','))].join('\r\n') + '\r\n';
+}
+
+module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminRestore, adminSetInventory,
+  adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };

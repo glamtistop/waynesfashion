@@ -1,0 +1,220 @@
+/* Christmas in DENA — admin dashboard. Every action is authorized and validated by /api/trees/admin on the server. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const FUL = { awaiting_pickup: 'Awaiting Pickup', delivery_requested: 'Delivery Requested', delivery_scheduled: 'Delivery Scheduled', picked_up: 'Picked Up', delivered: 'Delivered' };
+  const ORN = { none: '—', selected: 'Selected', contacted: 'Contacted', personalization_received: 'Personalization received', in_production: 'In production', completed: 'Completed / delivered' };
+  const LINK = 'https://waynesfashion.com/trees';
+  let data = null, sortK = 'id', sortDir = 1, openId = null;
+
+  const fmtDate = d => d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  const addr = r => [r.street, r.unit, r.city && `${r.city}, ${r.state || 'CA'} ${r.delivery_zip || ''}`].filter(Boolean).join(', ');
+  const mapUrl = r => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr(r));
+  const tel = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
+
+  let msgT;
+  function toast(t, isErr) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (isErr ? ' e' : ''); m.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { m.hidden = true; }, isErr ? 6000 : 2800); }
+
+  async function api(action, body = {}) {
+    let r, j = {};
+    try {
+      r = await fetch('/api/trees/admin', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }) });
+      try { j = await r.json(); } catch {}
+    } catch { throw new Error('Network error — check your connection and try again.'); }
+    if (r.status === 401 && action !== 'login') { showLogin(); throw new Error(j.error || 'Please sign in again.'); }
+    if (!r.ok) throw new Error(j.error || 'Request failed.');
+    return j;
+  }
+  async function act(action, body, okMsg) {
+    try { const j = await api(action, body); if (okMsg) toast(okMsg); await load(); return j; }
+    catch (e) { toast(e.message, true); throw e; }
+  }
+
+  /* ---------- Auth ---------- */
+  function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; $('lpw').focus(); }
+  $('loginForm').onsubmit = async e => {
+    e.preventDefault(); $('loginErr').textContent = '';
+    try { await api('login', { password: $('lpw').value, name: $('lname').value }); $('lpw').value = ''; start(); }
+    catch (er) { $('loginErr').textContent = er.message; }
+  };
+  $('logoutBtn').onclick = async () => { try { await api('logout'); } catch {} location.reload(); };
+
+  async function start() {
+    try { const me = await api('me'); $('who').textContent = 'Signed in as ' + me.name; $('loginView').hidden = true; $('appView').hidden = false; await load(); }
+    catch (e) { if (!$('loginView').hidden) return; showLogin(); if (!/sign in/i.test(e.message)) $('loginErr').textContent = e.message; }
+  }
+
+  /* ---------- Load + render ---------- */
+  async function load() {
+    data = await api('list');
+    render();
+    if (openId != null && $('dlg').open) detail(openId);
+  }
+  $('refreshBtn').onclick = () => load().then(() => toast('Updated')).catch(e => toast(e.message, true));
+  setInterval(() => { if (!document.hidden && !$('appView').hidden && !$('dlg').open) load().catch(() => {}); }, 30000);
+
+  function render() {
+    const s = data.stats, st = data.settings;
+    const tiles = [
+      ['Total Christmas tree inventory', s.totalInventory, 'hl'], ['Confirmed reservations', s.confirmed], ['Remaining Christmas trees', s.remaining, s.remaining <= 5 ? 'warn hl' : 'hl'],
+      ['Pickup requests', s.pickupRequests], ['Delivery requests', s.deliveryRequests], ['Completed pickups', s.completedPickups], ['Completed deliveries', s.completedDeliveries],
+      ['Custom ornament recipients selected', `${s.ornamentsSelected} of ${s.ornamentLimit}`]
+    ];
+    if (s.canceled) tiles.push(['Canceled reservations', s.canceled]);
+    if (s.emailFailures) tiles.push(['Confirmation emails failed', s.emailFailures, 'warn']);
+    $('stats').innerHTML = tiles.map(([l, n, c]) => `<div class="stat ${c || ''}"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('');
+    $('openPill').textContent = st.open ? 'OPEN' : 'CLOSED'; $('openPill').className = 'pill ' + (st.open ? 'open' : 'closed');
+    $('openWhy').textContent = st.open ? '' : (!st.registrationOpen ? '(closed manually)' : '(all trees claimed)');
+    $('toggleOpen').textContent = st.registrationOpen ? 'Close registration manually' : 'Reopen registration';
+    $('toggleOpen').className = 'btn ' + (st.registrationOpen ? 'r' : 'p');
+    $('toggleBanner').textContent = st.bannerEnabled ? 'Hide homepage banner' : 'Show homepage banner';
+    if (document.activeElement !== $('invTotal')) $('invTotal').value = s.totalInventory;
+    renderRows();
+    $('audit').innerHTML = data.audit.length ? data.audit.map(a => `<div><b>${esc(fmtDate(a.created_at))}</b> · ${esc(a.actor)} · ${esc(a.action.replace(/_/g, ' '))}${a.inventory_before != null ? ` · remaining ${esc(a.inventory_before)} → ${esc(a.inventory_after)}` : ''}${a.details ? ` · <span class="muted">${esc(a.details)}</span>` : ''}</div>`).join('') : '<p class="muted">No activity yet.</p>';
+  }
+
+  function filtered() {
+    const q = $('q').value.trim().toLowerCase(), m = $('fMethod').value, rs = $('fRes').value, f = $('fFul').value, o = $('fOrn').value;
+    const qd = q.replace(/\D/g, '');
+    return data.registrations.filter(r => {
+      if (m && r.method !== m) return false;
+      if (rs && r.reservation_status !== rs) return false;
+      if (f && r.fulfillment_status !== f) return false;
+      if (o === 'yes' && !r.ornament_selected) return false;
+      if (o === 'no' && r.ornament_selected) return false;
+      if (!q) return true;
+      const hay = [r.id, r.confirmation, r.first_name, r.last_name, r.first_name + ' ' + r.last_name, r.email, r.phone, r.zip, addr(r), r.notes].join(' ').toLowerCase();
+      return hay.includes(q) || (qd.length >= 3 && String(r.phone).replace(/\D/g, '').includes(qd));
+    }).sort((a, b) => {
+      let x = a[sortK], y = b[sortK];
+      if (sortK === 'street') { x = addr(a); y = addr(b); }
+      x = x == null ? '' : x; y = y == null ? '' : y;
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * sortDir;
+    });
+  }
+  function renderRows() {
+    const list = filtered();
+    $('count').textContent = `${list.length} of ${data.registrations.length} registration${data.registrations.length === 1 ? '' : 's'}`;
+    $('rows').innerHTML = list.length ? list.map(r => `<tr data-id="${r.id}" class="${r.reservation_status === 'canceled' ? 'cx' : ''}" tabindex="0">
+      <td class="nw"><b>${r.id}</b><br><span class="muted">${esc(r.confirmation)}</span></td>
+      <td class="nw">${esc(fmtDate(r.created_at))}</td>
+      <td>${esc(r.first_name)} ${esc(r.last_name)}</td>
+      <td><a href="mailto:${esc(r.email)}" onclick="event.stopPropagation()">${esc(r.email)}</a></td>
+      <td class="nw"><a href="${esc(tel(r.phone))}" onclick="event.stopPropagation()">${esc(r.phone)}</a></td>
+      <td>${esc(r.zip)}</td>
+      <td>${r.method === 'delivery' ? '🚚 Delivery' : '🎄 Pickup'}</td>
+      <td>${r.method === 'delivery' ? `<a href="${esc(mapUrl(r))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${esc(addr(r))}</a>${r.distance_miles != null ? ` <span class="muted">(${esc(r.distance_miles)} mi)</span>` : ''}${r.address_verified === false ? ' <span class="pill closed" title="Could not be verified automatically">verify</span>' : ''}` : ''}</td>
+      <td><span class="pill ${r.reservation_status === 'active' ? 's-reserved' : 's-canceled'}">${r.reservation_status === 'active' ? 'Reserved' : 'Canceled'}</span>${r.contacted_at ? '<br><span class="muted" style="font-size:.8rem">contacted</span>' : ''}</td>
+      <td><span class="pill f-${esc(r.fulfillment_status)}">${esc(FUL[r.fulfillment_status])}</span>${r.delivery_scheduled_for ? `<br><span class="muted" style="font-size:.8rem">${esc(r.delivery_scheduled_for)}</span>` : ''}</td>
+      <td>${r.ornament_selected ? `<span class="pill o-yes">✨ ${esc(ORN[r.ornament_status])}</span>` : ''}</td>
+      <td style="max-width:220px">${esc((r.notes || '').slice(0, 120))}</td></tr>`).join('') : '<tr><td colspan="12" class="muted" style="padding:18px">No registrations match.</td></tr>';
+  }
+  ['q', 'fMethod', 'fRes', 'fFul', 'fOrn'].forEach(id => $(id).addEventListener('input', renderRows));
+  document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
+    const k = th.dataset.k; sortDir = sortK === k ? -sortDir : 1; sortK = k;
+    document.querySelectorAll('th[data-k]').forEach(t => t.removeAttribute('aria-sort')); th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending'); renderRows();
+  });
+  $('rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) detail(+tr.dataset.id); });
+  $('rows').addEventListener('keydown', e => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-id]'); if (tr) detail(+tr.dataset.id); } });
+
+  /* ---------- Settings, inventory, purge ---------- */
+  $('toggleOpen').onclick = () => {
+    const v = !data.settings.registrationOpen;
+    if (!v && !confirm('Close registration now? The public form will be hidden until you reopen it.')) return;
+    act('setting', { key: 'registrationOpen', value: v }, v ? 'Registration reopened' : 'Registration closed').catch(() => {});
+  };
+  $('toggleBanner').onclick = () => act('setting', { key: 'bannerEnabled', value: !data.settings.bannerEnabled }, 'Homepage banner updated').catch(() => {});
+  $('invForm').onsubmit = e => { e.preventDefault(); act('inventory', { total: +$('invTotal').value, reason: $('invReason').value }, 'Inventory updated').then(() => { $('invReason').value = ''; }).catch(() => {}); };
+  $('purgeForm').onsubmit = e => {
+    e.preventDefault();
+    if (!confirm('This permanently deletes ALL registration data. Continue?')) return;
+    act('purge', { confirm: $('purgeTxt').value, launchReset: $('purgeLaunch').checked }, 'Registration data deleted').then(() => { $('purgeTxt').value = ''; $('purgeLaunch').checked = false; }).catch(() => {});
+  };
+  $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(LINK); toast('Copied ' + LINK); } catch { prompt('Copy this link:', LINK); } };
+  $('shareLink').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Christmas in DENA — Free Christmas Trees', url: LINK }); } catch {} } else $('copyLink').click(); };
+
+  /* ---------- Detail dialog ---------- */
+  const inp = (id, label, val, type = 'text', extra = '') => `<div><label class="lb" for="${id}">${label}</label><input type="${type}" id="${id}" value="${esc(val)}" ${extra}></div>`;
+  function detail(id) {
+    const r = data.registrations.find(x => x.id === id); if (!r) return;
+    openId = id;
+    const active = r.reservation_status === 'active', del = r.method === 'delivery';
+    const statuses = del ? ['delivery_requested', 'delivery_scheduled', 'delivered'] : ['awaiting_pickup', 'picked_up'];
+    $('dTitle').textContent = `#${r.id} · ${r.confirmation} · ${r.first_name} ${r.last_name}`;
+    $('dBody').innerHTML = `
+      <div class="row" style="margin:0 0 12px">
+        <span class="pill ${active ? 's-reserved' : 's-canceled'}">${active ? 'Reserved' : 'Canceled'}</span>
+        <span class="pill f-${esc(r.fulfillment_status)}">${esc(FUL[r.fulfillment_status])}</span>
+        ${r.ornament_selected ? `<span class="pill o-yes">✨ Ornament: ${esc(ORN[r.ornament_status])}</span>` : ''}
+        <span class="muted" style="font-size:.85rem">Registered ${esc(fmtDate(r.created_at))} · email: ${esc(r.email_status)}</span>
+      </div>
+      <div class="row" style="margin:0 0 12px">
+        <a class="btn sm" href="${esc(tel(r.phone))}">📞 Call ${esc(r.phone)}</a>
+        <a class="btn sm" href="sms:${esc(String(r.phone).replace(/[^\d+]/g, ''))}">💬 Text</a>
+        <a class="btn sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent('Your Christmas in DENA tree reservation ' + r.confirmation)}">✉️ Email</a>
+        ${del ? `<a class="btn sm" href="${esc(mapUrl(r))}" target="_blank" rel="noopener noreferrer">🗺️ Open address in Maps</a>` : ''}
+        <button class="btn sm" id="xResend" type="button">Resend confirmation email</button>
+      </div>
+      ${!active ? `<div class="sec danger"><b>Canceled</b> ${esc(fmtDate(r.canceled_at))}${r.cancel_reason ? ' — ' + esc(r.cancel_reason) : ''}<div style="margin-top:8px"><button class="btn p sm" id="xRestore" type="button">Restore reservation (uses 1 tree)</button></div></div>` : ''}
+      ${active ? `<div class="sec"><h3>Fulfillment</h3>
+        <div class="row">${statuses.map(s => `<button type="button" class="btn sm ${r.fulfillment_status === s ? 'p' : ''}" data-ful="${s}">${FUL[s]}</button>`).join('')}</div>
+        ${del ? `<div class="row" style="margin-top:10px"><div style="flex:1 1 240px"><label class="lb" for="xSched">Delivery date &amp; time</label><input type="text" id="xSched" value="${esc(r.delivery_scheduled_for || '')}" placeholder="e.g. Tue Dec 15, 2–4 PM" style="width:100%"></div>
+          <button class="btn p" type="button" id="xSchedBtn" style="align-self:flex-end">Schedule delivery</button></div>
+          ${r.address_verified === false ? '<p style="color:var(--err);margin:8px 0 0">⚠ This address could not be verified automatically — confirm it is within 5 miles before scheduling.</p>' : ''}
+          ${r.distance_miles != null ? `<p class="muted" style="margin:8px 0 0">${esc(r.distance_miles)} miles from 2308 N. Lincoln Ave.</p>` : ''}` : ''}
+        <div class="row" style="margin-top:10px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xContacted" ${r.contacted_at ? 'checked' : ''}> Customer contacted ${r.contacted_at ? `<span class="muted">(${esc(fmtDate(r.contacted_at))})</span>` : ''}</label></div>
+      </div>` : ''}
+      <div class="sec"><h3>Customer information</h3>
+        <form id="xEdit"><div class="g2">
+          ${inp('eFirst', 'First name', r.first_name)}${inp('eLast', 'Last name', r.last_name)}
+          ${inp('eEmail', 'Email', r.email, 'email')}${inp('ePhone', 'Phone', r.phone, 'tel')}
+          ${inp('eZip', 'ZIP code', r.zip, 'text', 'inputmode="numeric" maxlength="5"')}
+          <div><label class="lb" for="eMethod">Pickup or delivery</label><select id="eMethod"><option value="pickup" ${!del ? 'selected' : ''}>Pickup</option><option value="delivery" ${del ? 'selected' : ''}>Delivery</option></select></div>
+        </div>
+        <div class="g2" id="eAddr" style="margin-top:10px" ${del ? '' : 'hidden'}>
+          ${inp('eStreet', 'Street address', r.street || '')}${inp('eUnit', 'Apt / unit', r.unit || '')}
+          ${inp('eCity', 'City', r.city || 'Altadena')}${inp('eState', 'State', r.state || 'CA')}${inp('eDZip', 'Delivery ZIP', r.delivery_zip || '', 'text', 'inputmode="numeric" maxlength="5"')}
+        </div>
+        <div style="margin-top:10px"><label class="lb" for="eNotes">Internal notes (never shown to the customer)</label><textarea id="eNotes" maxlength="2000">${esc(r.notes || '')}</textarea></div>
+        <div style="margin-top:10px"><button class="btn p" type="submit">Save changes</button></div></form>
+      </div>
+      <div class="sec"><h3>✨ Custom ornament (Print Queen 3D)</h3>
+        ${r.ornament_selected ? `<div class="g2">
+            <div><label class="lb" for="oStatus">Ornament status</label><select id="oStatus">${['selected', 'contacted', 'personalization_received', 'in_production', 'completed'].map(s => `<option value="${s}" ${r.ornament_status === s ? 'selected' : ''}>${ORN[s]}</option>`).join('')}</select></div>
+          </div>
+          <div style="margin-top:10px"><label class="lb" for="oPers">Personalization details</label><textarea id="oPers" maxlength="500">${esc(r.ornament_personalization || '')}</textarea></div>
+          <div class="row" style="margin-top:10px"><button class="btn p" type="button" id="oSave">Save ornament details</button><button class="btn r" type="button" id="oUnsel">Remove as recipient</button></div>`
+        : active ? `<p class="muted" style="margin:0 0 8px">${data.stats.ornamentsSelected} of ${data.stats.ornamentLimit} recipients selected.</p><button class="btn g" type="button" id="oSel" ${data.stats.ornamentsSelected >= data.stats.ornamentLimit ? 'disabled' : ''}>Select as ornament recipient</button>` : '<p class="muted">Canceled reservations can’t be selected.</p>'}
+      </div>
+      ${active ? `<div class="sec danger"><h3>Cancel reservation</h3><p class="muted" style="margin:0 0 8px">For duplicate or invalid reservations. The tree returns to inventory.</p>
+        <div class="row"><input type="text" id="xReason" placeholder="Reason (e.g. duplicate household)" maxlength="300" style="flex:1 1 220px"><button class="btn rr" type="button" id="xCancel">Cancel reservation</button></div></div>` : ''}`;
+    const D = $('dBody'), q = s => D.querySelector(s);
+    D.querySelectorAll('[data-ful]').forEach(b => b.onclick = () => {
+      const s = b.dataset.ful;
+      if (s === 'delivery_scheduled' && !q('#xSched').value.trim()) { toast('Enter the delivery date & time first.', true); return q('#xSched').focus(); }
+      act('fulfillment', { id, status: s, scheduledFor: q('#xSched') ? q('#xSched').value : undefined }, 'Status updated: ' + FUL[s]).catch(() => {});
+    });
+    if (q('#xSchedBtn')) q('#xSchedBtn').onclick = () => act('fulfillment', { id, status: 'delivery_scheduled', scheduledFor: q('#xSched').value }, 'Delivery scheduled').catch(() => {});
+    if (q('#xContacted')) q('#xContacted').onchange = e => act('contacted', { id, contacted: e.target.checked }, e.target.checked ? 'Marked as contacted' : 'Contacted mark removed').catch(() => {});
+    q('#eMethod').onchange = e => { q('#eAddr').hidden = e.target.value !== 'delivery'; };
+    q('#xEdit').onsubmit = e => {
+      e.preventDefault();
+      const delv = q('#eMethod').value === 'delivery';
+      act('update', { id, fields: { firstName: q('#eFirst').value, lastName: q('#eLast').value, email: q('#eEmail').value, phone: q('#ePhone').value, zip: q('#eZip').value,
+        method: q('#eMethod').value, street: delv ? q('#eStreet').value : '', unit: delv ? q('#eUnit').value : '', city: delv ? q('#eCity').value : '', state: delv ? q('#eState').value : '',
+        deliveryZip: delv ? q('#eDZip').value : '', notes: q('#eNotes').value } }, 'Saved').catch(() => {});
+    };
+    if (q('#xCancel')) q('#xCancel').onclick = () => { if (confirm(`Cancel reservation ${r.confirmation} for ${r.first_name} ${r.last_name}? The tree returns to inventory.`)) act('cancel', { id, reason: q('#xReason').value }, 'Reservation canceled — 1 tree returned to inventory').catch(() => {}); };
+    if (q('#xRestore')) q('#xRestore').onclick = () => act('restore', { id }, 'Reservation restored').catch(() => {});
+    if (q('#oSel')) q('#oSel').onclick = () => act('ornament_select', { id, selected: true }, 'Selected as ornament recipient').catch(() => {});
+    if (q('#oUnsel')) q('#oUnsel').onclick = () => { if (confirm('Remove this person as an ornament recipient?')) act('ornament_select', { id, selected: false }, 'Removed as ornament recipient').catch(() => {}); };
+    if (q('#oSave')) q('#oSave').onclick = () => act('ornament_update', { id, status: q('#oStatus').value, personalization: q('#oPers').value }, 'Ornament details saved').catch(() => {});
+    q('#xResend').onclick = async () => { try { const j = await api('resend', { id }); toast(j.ok ? 'Confirmation email sent' : 'Email not sent (' + j.emailStatus + ')', !j.ok); await load(); } catch (e) { toast(e.message, true); } };
+    if (!$('dlg').open) $('dlg').showModal();
+  }
+  $('dClose').onclick = () => $('dlg').close();
+  $('dlg').addEventListener('close', () => { openId = null; });
+
+  start();
+})();
