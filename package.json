@@ -1,0 +1,14 @@
+{
+  "name": "waynesfashion",
+  "private": true,
+  "version": "1.1.0",
+  "description": "Wayne's Fashion website + Christmas in DENA free tree registration",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

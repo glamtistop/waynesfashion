@@ -1,0 +1,163 @@
+/* Branded emails (customer confirmation + internal admin notifications), sent through Resend's HTTPS API. */
+const { EVENT, config } = require('./config');
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const IMG = EVENT.siteUrl + '/images/dena/email/';
+const RED = '#8e0b0b', GREEN = '#0f4d2a', GOLD = '#d4a017', CREAM = '#fff8ea';
+
+const methodLabel = m => m === 'delivery' ? 'Delivery requested (we will contact you)' : 'Pickup';
+const fullAddress = r => [r.street, r.unit, r.city && `${r.city}, ${r.state || 'CA'} ${r.delivery_zip || ''}`].filter(Boolean).join(', ');
+const mapsLink = r => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(fullAddress(r));
+
+function shell(inner, { preheader = '' } = {}) {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(EVENT.name)}</title></head>
+<body style="margin:0;padding:0;background:#f3ede2;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3ede2;"><tr><td align="center" style="padding:18px 10px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:3px solid ${GOLD};font-family:Arial,Helvetica,sans-serif;color:#222;">
+<tr><td style="background:${RED};padding:16px 18px;" align="center">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+    <td align="center" width="45%"><a href="https://mytriberise.org"><img src="${IMG}mtr-gold.png" width="150" alt="My TRIBE Rise — MYTRIBERISE.ORG" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
+    <td align="center" width="10%" style="color:${GOLD};font-size:28px;">|</td>
+    <td align="center" width="45%"><a href="https://waynesfashion.com"><img src="${IMG}waynes-top.png" width="210" alt="Wayne's Fashion — WAYNESFASHION.COM" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
+  </tr></table>
+  <div style="color:#fff;letter-spacing:4px;font-size:12px;font-weight:bold;margin-top:10px;">IN PARTNERSHIP PRESENTS</div>
+  <div style="color:${GOLD};font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:bold;letter-spacing:1px;margin-top:4px;">CHRISTMAS IN DENA</div>
+</td></tr>
+${inner}
+<tr><td style="padding:18px 12px 8px;border-top:1px solid #eee;" align="center">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+    <td align="center" width="33%"><a href="https://mytriberise.org"><img src="${IMG}mtr-black.png" width="110" alt="My TRIBE Rise — MYTRIBERISE.ORG" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
+    <td align="center" width="34%"><a href="https://waynesfashion.com"><img src="${IMG}waynes-bottom.png" width="150" alt="Wayne's Fashion — WAYNESFASHION.COM" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
+    <td align="center" width="33%"><a href="https://printqueen3d.com"><img src="${IMG}pq3d.png" width="115" alt="Print Queen 3D — PRINTQUEEN3D.COM" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
+  </tr></table>
+</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+const row = (k, v) => `<tr><td style="padding:7px 10px;color:#666;font-size:14px;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:7px 10px;font-size:15px;font-weight:bold;">${v}</td></tr>`;
+
+function customerConfirmation(r) {
+  const pickup = r.method === 'pickup';
+  const subject = `Your Christmas tree is reserved! Confirmation ${r.confirmation} — Christmas in DENA`;
+  const details = pickup
+    ? `<tr><td style="padding:6px 24px 4px;">
+        <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;">
+          <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">📍 PICKUP LOCATION</div>
+          <div style="font-size:16px;margin:4px 0 10px;">${esc(EVENT.pickupAddressLine1)}<br>${esc(EVENT.pickupAddressLine2)}</div>
+          <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">📅 PICKUP DATES</div>
+          <div style="font-size:16px;margin:4px 0 10px;">${esc(EVENT.pickupDates)}</div>
+          <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🕙 PICKUP HOURS</div>
+          <div style="font-size:16px;margin:4px 0 14px;">${esc(EVENT.pickupHours)}</div>
+          <a href="${EVENT.directionsUrl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;">Get Directions</a>
+        </div></td></tr>`
+    : `<tr><td style="padding:6px 24px 4px;">
+        <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
+          <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🚚 DELIVERY</div>
+          Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.
+          <div style="margin-top:8px;color:#555;font-size:14px;">Delivery address on file: ${esc(fullAddress(r))}</div>
+        </div></td></tr>`;
+  const html = shell(`
+<tr><td style="padding:22px 24px 6px;" align="center">
+  <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:${GREEN};line-height:1.25;">🎄 YOUR CHRISTMAS TREE HAS BEEN RESERVED!</div>
+  <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Thank you for registering for Christmas in DENA. We look forward to helping make your holiday season special!</p>
+</td></tr>
+<tr><td style="padding:8px 24px;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
+    ${row('Name', esc(r.first_name + ' ' + r.last_name))}
+    ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
+    ${row('Status', 'Reserved ✅')}
+    ${row('Method', esc(methodLabel(r.method)))}
+  </table>
+</td></tr>
+${details}
+<tr><td style="padding:12px 24px 6px;font-size:15px;line-height:1.5;">
+  <b style="color:${GREEN};">Stands &amp; water bowls</b> are available on-site for purchase and installation, if needed.
+</td></tr>
+<tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
+  One Christmas tree per household. Please keep this email — show your confirmation number when you arrive.
+  Questions? Call <a href="tel:6263609820" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
+  You received this email because you registered at waynesfashion.com/trees. We will only contact you about your Christmas tree reservation — you have not been added to any marketing list.
+</td></tr>`, { preheader: `Confirmation ${r.confirmation} — ${pickup ? 'pickup Dec 14–17, 10 AM–5 PM' : 'we will contact you to schedule delivery'}` });
+  const text = [
+    'YOUR CHRISTMAS TREE HAS BEEN RESERVED!', '',
+    'Thank you for registering for Christmas in DENA. We look forward to helping make your holiday season special!', '',
+    `Name: ${r.first_name} ${r.last_name}`, `Confirmation #: ${r.confirmation}`, 'Status: Reserved', `Method: ${methodLabel(r.method)}`, '',
+    ...(pickup
+      ? [`PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, `Directions: ${EVENT.directionsUrl}`]
+      : ['Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.', `Delivery address: ${fullAddress(r)}`]),
+    '', 'Stands & water bowls are available on-site for purchase and installation, if needed.', '',
+    `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'
+  ].join('\n');
+  return { subject, html, text };
+}
+
+function adminCard(title, color, rowsHtml, note = '') {
+  return shell(`<tr><td style="padding:18px 24px 6px;"><div style="font-size:20px;font-weight:bold;color:${color};">${title}</div>
+    ${note ? `<p style="font-size:15px;line-height:1.5;margin:8px 0 0;">${note}</p>` : ''}</td></tr>
+    ${rowsHtml ? `<tr><td style="padding:8px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">${rowsHtml}</table></td></tr>` : ''}
+    <tr><td style="padding:10px 24px 20px;"><a href="${EVENT.siteUrl}/admin/trees/" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 20px;border-radius:30px;">Open the Christmas in DENA dashboard</a>
+    <div style="font-size:12px;color:#888;margin-top:10px;">Internal notification — do not forward. Contains customer contact information.</div></td></tr>`);
+}
+
+function regRows(r) {
+  return row('Confirmation #', esc(r.confirmation)) + row('Registration #', esc(r.id)) +
+    row('Name', esc(r.first_name + ' ' + r.last_name)) +
+    row('Email', `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`) +
+    row('Phone', `<a href="tel:${esc(r.phone_norm)}">${esc(r.phone)}</a>`) +
+    row('ZIP', esc(r.zip)) +
+    row('Method', r.method === 'delivery' ? '🚚 DELIVERY REQUESTED' : '🎄 Pickup') +
+    (r.method === 'delivery' ? row('Delivery address', `<a href="${mapsLink(r)}">${esc(fullAddress(r))}</a>` +
+      (r.distance_miles != null ? ` <span style="color:#666;font-weight:normal">(${r.distance_miles} mi)</span>` : '') +
+      (r.address_verified === false ? '<br><span style="color:#b00;">⚠ Address could not be verified automatically — confirm before delivering.</span>' : '')) : '');
+}
+const regText = r => [`Confirmation #: ${r.confirmation}`, `Registration #: ${r.id}`, `Name: ${r.first_name} ${r.last_name}`, `Email: ${r.email}`, `Phone: ${r.phone}`, `ZIP: ${r.zip}`,
+  `Method: ${r.method === 'delivery' ? 'DELIVERY REQUESTED' : 'Pickup'}`, ...(r.method === 'delivery' ? [`Delivery address: ${fullAddress(r)}`, `Map: ${mapsLink(r)}`] : [])].join('\n');
+
+function adminNewRegistration(r, remaining) {
+  const subject = `🎄 New tree reservation ${r.confirmation} — ${r.first_name} ${r.last_name} (${r.method === 'delivery' ? 'DELIVERY' : 'pickup'})`;
+  return { subject, html: adminCard('New Christmas tree reservation', GREEN, regRows(r), `Trees remaining: <b>${remaining}</b>`),
+    text: `New Christmas tree reservation\n\n${regText(r)}\n\nTrees remaining: ${remaining}\nDashboard: ${EVENT.siteUrl}/admin/trees/` };
+}
+function adminLowStock(remaining) {
+  const subject = `⚠️ Christmas in DENA: only ${remaining} tree${remaining === 1 ? '' : 's'} left`;
+  return { subject, html: adminCard(`Only ${remaining} Christmas tree${remaining === 1 ? '' : 's'} remain`, '#b26b00', '', 'Registration will close automatically when the last tree is reserved.'),
+    text: `${subject}\nRegistration will close automatically when the last tree is reserved.\n${EVENT.siteUrl}/admin/trees/` };
+}
+function adminFull(total) {
+  const subject = '🎉 Christmas in DENA: all Christmas trees have been claimed';
+  return { subject, html: adminCard('All Christmas trees have been claimed', RED, '', `All ${total} trees are reserved. The registration form is now closed automatically and the homepage banner shows “All Christmas trees have been claimed.”`),
+    text: `${subject}\nAll ${total} trees are reserved; registration is closed.\n${EVENT.siteUrl}/admin/trees/` };
+}
+function adminCanceled(r, actor, reason, remaining) {
+  const subject = `❌ Reservation canceled: ${r.confirmation} — ${r.first_name} ${r.last_name}`;
+  return { subject, html: adminCard('A reservation was canceled', RED, regRows(r) + row('Canceled by', esc(actor)) + row('Reason', esc(reason || '—')), `One tree returned to inventory. Trees remaining: <b>${remaining}</b>`),
+    text: `${subject}\n\n${regText(r)}\nCanceled by: ${actor}\nReason: ${reason || '-'}\nTrees remaining: ${remaining}` };
+}
+function adminOrnamentsFull(list) {
+  const subject = '✨ All 10 custom ornament recipients have been selected';
+  const rows = list.map(r => row(r.confirmation, esc(`${r.first_name} ${r.last_name} — ${r.phone} — ${r.email}`))).join('');
+  return { subject, html: adminCard(subject, GREEN, rows, 'Print Queen 3D can begin contacting recipients for personalization.'),
+    text: subject + '\n\n' + list.map(r => `${r.confirmation}: ${r.first_name} ${r.last_name} — ${r.phone} — ${r.email}`).join('\n') };
+}
+
+async function send(to, msg) {
+  const c = config();
+  const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
+  if (!recipients.length) return { status: 'no_recipient' };
+  if (!c.resendKey) { console.warn('[dena] RESEND_API_KEY not set — email not sent:', msg.subject); return { status: 'not_configured' }; }
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
+      method: 'POST', signal: ctl.signal,
+      headers: { Authorization: 'Bearer ' + c.resendKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: c.emailFrom, to: recipients, reply_to: c.replyTo, subject: msg.subject, html: msg.html, text: msg.text })
+    });
+    if (!r.ok) { console.error('[dena] email failed', r.status, (await r.text()).slice(0, 300)); return { status: 'failed' }; }
+    return { status: 'sent' };
+  } catch (e) { console.error('[dena] email error', e.message); return { status: 'failed' }; }
+  finally { clearTimeout(t); }
+}
+const sendAdmin = msg => send(config().adminNotify, msg);
+
+module.exports = { customerConfirmation, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminOrnamentsFull, send, sendAdmin, fullAddress, mapsLink };

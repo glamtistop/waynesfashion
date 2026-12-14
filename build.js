@@ -18,6 +18,6 @@ for (const p of all) {
   fs.writeFileSync(path.join(dir, 'index.html'), render(p));
 }
 fs.writeFileSync(path.join(__dirname, '404.html'), render({ path: '/', title: "Wayne's Fashion", desc: '', h1: "Wayne's Fashion", noindex: true }));
-fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.filter(p => !p.noindex).map(p => `  <url><loc>${DOMAIN}${p.path}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
-fs.writeFileSync(path.join(__dirname, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /cart/\nDisallow: /checkout/\nDisallow: /order/\n\nSitemap: ${DOMAIN}/sitemap.xml\n`);
+fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...all.filter(p => !p.noindex).map(p => p.path), '/trees'].map(p => `  <url><loc>${DOMAIN}${p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+fs.writeFileSync(path.join(__dirname, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cart/\nDisallow: /checkout/\nDisallow: /order/\n\nSitemap: ${DOMAIN}/sitemap.xml\n`);
 console.log('Built', all.length, 'pages');

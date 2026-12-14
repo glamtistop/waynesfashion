@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas in DENA — Admin Dashboard | Wayne's Fashion</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(/fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:800;font-display:swap;src:url(/fonts/inter-latin-800-normal.woff2) format('woff2')}
+:root{--red:#9b0f12;--green:#0f4d2a;--gold:#d4a017;--bg:#f6f2ea;--line:#e2dccf;--muted:#666;--err:#b3261e;--ok:#1b7a3d}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:#1d1d1d}
+a{color:var(--green)}
+button,input,select,textarea{font:inherit}
+.top{background:linear-gradient(135deg,#6d0709,var(--red) 55%,var(--green));color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--gold)}
+.top h1{margin:0;font-size:1.15rem}
+.top .who{font-size:.9rem;opacity:.9}
+.top .acts{display:flex;gap:8px;flex-wrap:wrap}
+.wrap{max-width:1400px;margin:0 auto;padding:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #bbb;background:#fff;color:#1d1d1d;border-radius:10px;padding:8px 13px;min-height:40px;cursor:pointer;text-decoration:none;font-weight:600}
+.btn:hover{border-color:#888}
+.btn.p{background:var(--green);border-color:var(--green);color:#fff}
+.btn.r{background:#fff;border-color:var(--err);color:var(--err)}
+.btn.rr{background:var(--err);border-color:var(--err);color:#fff}
+.btn.g{background:var(--gold);border-color:#b8890f;color:#3b0505}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:.88rem;border-radius:8px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.top .btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.5);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.card h2{margin:0 0 10px;font-size:1.05rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat .n{font-size:1.9rem;font-weight:800;line-height:1.1}
+.stat .l{color:var(--muted);font-size:.85rem;font-weight:600}
+.stat.hl{border:2px solid var(--gold);background:#fffaf0}
+.stat.warn .n{color:var(--err)}
+.ctrl{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:.8rem;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.s-reserved{background:#e3f4e8;color:#145a2c;border-color:#a9dbb7}
+.s-canceled{background:#f1f1f1;color:#777;border-color:#ccc;text-decoration:line-through}
+.f-awaiting_pickup{background:#eef3ff;color:#1d3f91}
+.f-delivery_requested{background:#fff1dc;color:#8a4b00}
+.f-delivery_scheduled{background:#fff8c9;color:#6b5600}
+.f-picked_up,.f-delivered{background:#d9f2e1;color:#0f5a2a}
+.o-yes{background:#f7ecff;color:#5b1d87}
+.open{background:#e3f4e8;color:#145a2c}.closed{background:#fdecea;color:#7a1a14}
+input[type=text],input[type=search],input[type=number],input[type=password],input[type=email],input[type=tel],select,textarea{border:1px solid #bdb5a5;border-radius:10px;padding:8px 10px;min-height:40px;background:#fff;max-width:100%}
+textarea{width:100%;min-height:70px}
+label.lb{display:block;font-weight:600;font-size:.86rem;margin:0 0 3px;color:#444}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.filters input[type=search]{flex:1 1 220px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:8px 9px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+th{background:#faf7f0;position:sticky;top:0;white-space:nowrap;cursor:pointer;user-select:none;font-size:.82rem}
+th[aria-sort=ascending]::after{content:" ▲"}th[aria-sort=descending]::after{content:" ▼"}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#fffaf0}
+tr.cx td{color:#999}
+td.nw{white-space:nowrap}
+.muted{color:var(--muted)}
+.msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d1d1d;color:#fff;padding:10px 16px;border-radius:10px;z-index:99;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.msg.e{background:var(--err)}
+.login{max-width:380px;margin:60px auto}
+.login .btn{width:100%}
+dialog{border:0;border-radius:16px;padding:0;width:min(760px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dh{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;z-index:2}
+.dh h2{margin:0;font-size:1.1rem}
+.db{padding:14px}
+.sec{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+.sec h3{margin:0 0 8px;font-size:.95rem}
+.g2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.g2 input,.g2 select{width:100%}
+.audit{max-height:340px;overflow:auto;font-size:.86rem}
+.audit div{padding:6px 0;border-bottom:1px solid #f0ebe0}
+.danger{border-color:#f0b6ae;background:#fff8f7}
+details summary{cursor:pointer;font-weight:700}
+.qr{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.qr img{width:110px;height:110px;border:1px solid var(--line);border-radius:8px;background:#fff}
+@media (max-width:640px){.top h1{font-size:1rem}.stat .n{font-size:1.5rem}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="loginView" hidden>
+  <form class="card login" id="loginForm">
+    <h2>🎄 Christmas in DENA — Admin</h2>
+    <p class="muted" style="margin-top:0">Authorized administrators only.</p>
+    <label class="lb" for="lname">Your name (for the activity log)</label>
+    <input type="text" id="lname" autocomplete="username" style="width:100%;margin-bottom:10px">
+    <label class="lb" for="lpw">Password</label>
+    <input type="password" id="lpw" autocomplete="current-password" required style="width:100%;margin-bottom:12px">
+    <button class="btn p" type="submit">Sign In</button>
+    <p class="muted" id="loginErr" style="color:var(--err)"></p>
+  </form>
+</div>
+
+<div id="appView" hidden>
+  <header class="top">
+    <div><h1>🎄 Christmas in DENA — Free Tree Registrations</h1><div class="who" id="who"></div></div>
+    <div class="acts"><button class="btn" id="refreshBtn" type="button">↻ Refresh</button><a class="btn" href="/trees" target="_blank" rel="noopener">View /trees</a><button class="btn" id="logoutBtn" type="button">Sign Out</button></div>
+  </header>
+  <div class="wrap">
+    <div class="stats" id="stats"></div>
+
+    <div class="ctrl">
+      <div class="card">
+        <h2>Registration</h2>
+        <p style="margin:0 0 10px">Public form is <span class="pill" id="openPill"></span> <span class="muted" id="openWhy"></span></p>
+        <div class="row">
+          <button class="btn" id="toggleOpen" type="button"></button>
+          <button class="btn" id="toggleBanner" type="button"></button>
+        </div>
+        <p class="muted" style="font-size:.85rem;margin:10px 0 0">Registration closes automatically when every tree is reserved. Canceling a reservation returns its tree to inventory and re-opens a spot (unless you close registration manually).</p>
+      </div>
+      <div class="card">
+        <h2>Inventory</h2>
+        <form id="invForm" class="row">
+          <div><label class="lb" for="invTotal">Total trees authorized</label><input type="number" id="invTotal" min="0" max="5000" step="1" style="width:110px" required></div>
+          <div style="flex:1 1 180px"><label class="lb" for="invReason">Reason (recorded)</label><input type="text" id="invReason" maxlength="300" placeholder="e.g. 5 more trees donated" style="width:100%" required></div>
+          <button class="btn p" type="submit" style="align-self:flex-end">Save</button>
+        </form>
+        <p class="muted" style="font-size:.85rem;margin:8px 0 0">Can’t be set below the number of active reservations. Every change is kept in the audit history below.</p>
+      </div>
+      <div class="card">
+        <h2>Exports &amp; Sharing</h2>
+        <div class="row">
+          <a class="btn" href="/api/trees/admin?export=all" download>⬇ All registrations (CSV)</a>
+          <a class="btn" href="/api/trees/admin?export=delivery" download>⬇ Delivery list (CSV)</a>
+          <a class="btn" href="/api/trees/admin?export=ornament" download>⬇ Ornament recipients (CSV)</a>
+        </div>
+        <div class="qr" style="margin-top:12px">
+          <img src="/images/dena/qr/waynesfashion-trees-qr.png" alt="QR code for waynesfashion.com/trees">
+          <div class="row" style="flex-direction:column;align-items:flex-start">
+            <div class="row"><button class="btn sm" id="copyLink" type="button">🔗 Copy Registration Link</button><button class="btn sm" id="shareLink" type="button">📤 Share Registration Page</button></div>
+            <div class="row"><a class="btn sm" href="/images/dena/qr/waynesfashion-trees-qr.png" download>QR PNG</a><a class="btn sm" href="/images/dena/qr/waynesfashion-trees-qr.svg" download>QR SVG</a><a class="btn sm" href="/images/dena/christmas-in-dena-flyer.jpg" download>Flyer (JPG)</a><a class="btn sm" href="/images/dena/christmas-in-dena-flyer.pdf" download>Flyer (PDF)</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Registrations</h2>
+      <div class="filters">
+        <input type="search" id="q" placeholder="Search name, email, phone, ZIP, confirmation #, address, notes…" aria-label="Search registrations">
+        <select id="fMethod" aria-label="Method"><option value="">All methods</option><option value="pickup">Pickup</option><option value="delivery">Delivery</option></select>
+        <select id="fRes" aria-label="Reservation status"><option value="active">Active (Reserved)</option><option value="canceled">Canceled</option><option value="">All</option></select>
+        <select id="fFul" aria-label="Fulfillment"><option value="">All fulfillment</option><option value="awaiting_pickup">Awaiting Pickup</option><option value="delivery_requested">Delivery Requested</option><option value="delivery_scheduled">Delivery Scheduled</option><option value="picked_up">Picked Up</option><option value="delivered">Delivered</option></select>
+        <select id="fOrn" aria-label="Ornament"><option value="">Ornament: any</option><option value="yes">Ornament recipients</option><option value="no">Not selected</option></select>
+      </div>
+      <div class="muted" id="count" style="margin:0 0 6px;font-size:.88rem"></div>
+      <div class="tbl"><table>
+        <thead><tr>
+          <th data-k="id">Reg #</th><th data-k="created_at">Registered</th><th data-k="last_name">Name</th><th data-k="email">Email</th><th data-k="phone">Phone</th><th data-k="zip">ZIP</th>
+          <th data-k="method">Pickup / Delivery</th><th data-k="street">Delivery Address</th><th data-k="reservation_status">Reservation</th><th data-k="fulfillment_status">Fulfillment</th>
+          <th data-k="ornament_selected">Ornament</th><th data-k="notes">Internal Notes</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </div>
+
+    <div class="ctrl">
+      <div class="card">
+        <h2>Activity &amp; inventory history</h2>
+        <div class="audit" id="audit"></div>
+      </div>
+      <div class="card danger">
+        <h2>Delete registration data</h2>
+        <p style="margin-top:0">Permanently deletes every registration (names, emails, phones, addresses). Use after the event, or to remove test data before launch. Export first if you need a record.</p>
+        <form id="purgeForm">
+          <label class="lb" for="purgeTxt">Type <b>DELETE ALL REGISTRATIONS</b> to confirm</label>
+          <input type="text" id="purgeTxt" autocomplete="off" style="width:100%;margin-bottom:8px">
+          <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="purgeLaunch"> Launch reset: also restore inventory to 40, reopen registration and clear the activity history</label>
+          <button class="btn rr" type="submit">Delete all registration data</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+  <div class="dh"><h2 id="dTitle"></h2><button class="btn sm" type="button" id="dClose" aria-label="Close">✕</button></div>
+  <div class="db" id="dBody"></div>
+</dialog>
+<div class="msg" id="msg" role="status" aria-live="polite" hidden></div>
+<script src="/admin/trees/admin.js" defer></script>
+</body>
+</html>
