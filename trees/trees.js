@@ -79,7 +79,8 @@
   }
   form.querySelectorAll('input[name=method]').forEach(r => r.addEventListener('change', syncMethod));
   function stand() { return (form.querySelector('input[name=needsStand]:checked') || {}).value || ''; }
-  function syncStand() { const y = stand() === 'yes'; $('standAckBox').hidden = !y; form.standAck.required = y && method() === 'delivery'; if (!y) form.standAck.checked = false; }
+  function syncStand() { const y = stand() === 'yes' || stand() === 'bowl';
+    $('standAckText').innerHTML = stand() === 'bowl' ? 'I understand that I will pay <b>$15</b> for the tree stand + water bowl upon delivery.' : 'I understand that I will pay <b>$10</b> for the tree stand upon delivery.'; $('standAckBox').hidden = !y; form.standAck.required = y && method() === 'delivery'; if (!y) form.standAck.checked = false; }
   form.querySelectorAll('input[name=needsStand]').forEach(r => r.addEventListener('change', syncStand));
   syncMethod();
 
@@ -119,7 +120,7 @@
       if (!d.state) e.state = 'Please enter your state.';
       if (!d.deliveryZip) e.deliveryZip = 'Please enter the delivery ZIP code.'; else if (!/^\d{5}(-\d{4})?$/.test(d.deliveryZip)) e.deliveryZip = 'Please enter a valid 5-digit ZIP code.';
       if (!d.needsStand) e.needsStand = 'Please tell us if you need a tree stand.';
-      else if (d.needsStand === 'yes' && !d.standAck) e.standAck = 'Please check the box to confirm you will pay $10 for the stand upon delivery.';
+      else if (d.needsStand !== 'no' && !d.standAck) e.standAck = `Please check the box to confirm you will pay ${d.needsStand === 'bowl' ? '$15 for the stand + water bowl' : '$10 for the stand'} upon delivery.`;
     }
     if (!d.acknowledged) e.acknowledged = 'Please check the box to confirm you understand the giveaway terms.';
     return e;
@@ -192,6 +193,7 @@
     $('dGot').innerHTML = rec.method === 'delivery' ? '✅ <b>We got your reservation!</b> Our team will contact you to schedule your delivery date and time.'
       : '✅ <b>We got your reservation!</b> We will email you when your tree is ready for pickup. Please wait for our email before coming to pick it up.';
     $('dStand').hidden = !(rec.method === 'delivery' && rec.needsStand);
+    $('dStand').innerHTML = rec.standBowl ? '<b>🎄 Tree stand + water bowl requested: $15, paid upon delivery.</b>' : '<b>🎄 Tree stand requested: $10, paid upon delivery.</b>';
     $('dEmail').textContent = emailStatus === 'sent' ? `A confirmation email has been sent to ${email}.`
       : emailStatus ? 'Your reservation is confirmed. If you don’t receive a confirmation email, this page is your confirmation.' : '';
     show('stDone');

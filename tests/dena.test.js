@@ -132,7 +132,7 @@ test('successful pickup registration: confirmation, emails, admin notification',
   const cust = sent.find(m => m.to.includes('Ana.Rivera@gmail.com'.toLowerCase()));
   assert.ok(cust, 'customer email sent');
   assert.match(cust.subject, new RegExp(r.body.registration.confirmation));
-  assert.match(cust.html, /YOUR CHRISTMAS TREE HAS BEEN RESERVED!/); assert.match(cust.html, /2308 N\. Lincoln Ave\./); assert.match(cust.html, /Get Directions/); assert.match(cust.html, /Stands &amp; water bowls/i);
+  assert.match(cust.html, /YOUR CHRISTMAS TREE HAS BEEN RESERVED!/); assert.match(cust.html, /2308 N\. Lincoln Ave\./); assert.match(cust.html, /Get Directions/); assert.match(cust.html, /stand \+ water bowl \$15/i);
   const adm = sent.find(m => m.to.includes('owner@example.com'));
   assert.ok(adm && adm.to.includes('staff@example.com')); assert.match(adm.html, /555-0101/); assert.match(adm.subject, /pickup/);
   assert.equal(JSON.stringify(r.body).includes('60'), false, 'response never discloses inventory');
@@ -165,6 +165,14 @@ test('delivery: inside 5 miles accepted; outside rejected with exact message; ba
   assert.match(stAdm[0].subject, /STAND \$10/); assert.match(stAdm[0].html, /collect \$10/);
   const stCust = sent.find(m => m.subject.includes(st.body.registration.confirmation) && !m.to.includes('owner@example.com'));
   assert.match(stCust.html, /Tree stand requested: \$10, paid upon delivery/);
+  const bw = await reg({ method: 'delivery', needsStand: 'bowl', street: '2254 N Lake Ave', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(bw.status, 422); assert.match(bw.body.errors.standAck, /\$15/);
+  const bw2 = await reg({ method: 'delivery', needsStand: 'bowl', standAck: true, street: '2254 N Lake Ave', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(bw2.status, 201); assert.equal(bw2.body.registration.standBowl, true);
+  const bwAdm = await emailsWhere(m => m.to.includes('owner@example.com') && m.subject.includes(bw2.body.registration.confirmation));
+  assert.match(bwAdm[0].subject, /STAND & BOWL \$15/);
+  const bwCust = await emailsWhere(m => m.subject.includes(bw2.body.registration.confirmation) && !m.to.includes('owner@example.com'));
+  assert.match(bwCust[0].html, /stand \+ water bowl requested: \$15/);
   const pk = await reg({ method: 'pickup', needsStand: 'yes', standAck: true });
   assert.equal((await sql(`SELECT needs_stand FROM dena_registrations WHERE confirmation=$1`, [pk.body.registration.confirmation]))[0].needs_stand, false, 'pickup never has a stand charge');
 
@@ -355,7 +363,7 @@ test('selected people get the "ready for pickup" email; deliveries/canceled are 
   const got = sent.slice(before);
   assert.equal(got.length, 2);
   assert.ok(got.every(e => /ready for pickup/i.test(e.subject) && /2308 N\. Lincoln/.test(e.text)));
-  assert.ok(got.every(e => /310-936-1893/.test(e.text) && /Reply 1 if you need a tree stand \(\$10\) or 2/.test(e.text) && /estimated arrival time/.test(e.text)), 'text-back stand + arrival line');
+  assert.ok(got.every(e => /310-936-1893/.test(e.text) && /Reply 1 for a tree stand \(\$10\), 3 for a stand \+ water bowl \(\$15\), or 2/.test(e.text) && /estimated arrival time/.test(e.text)), 'text-back stand + arrival line');
   assert.ok(got.every(e => e.html.includes('sms:+13109361893?&amp;body=') || e.html.includes('sms:+13109361893?&body=')), 'tap-to-text buttons');
   assert.deepEqual(got.map(e => e.to[0]).sort(), [a, b2].map(x => L.find(r => r.confirmation === x.confirmation).email).sort());
   const after = (await admin('list')).body;

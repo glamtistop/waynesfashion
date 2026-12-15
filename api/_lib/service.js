@@ -16,7 +16,7 @@ const err = (status, body) => ({ status, body });
 
 function publicView(r) {
   return {
-    confirmation: r.confirmation, firstName: r.first_name, lastName: r.last_name, method: r.method, needsStand: !!r.needs_stand,
+    confirmation: r.confirmation, firstName: r.first_name, lastName: r.last_name, method: r.method, needsStand: !!r.needs_stand, standBowl: !!r.stand_bowl,
     status: r.reservation_status === 'active' ? 'Reserved' : 'Canceled',
     fulfillment: FULFILL_LABEL[r.fulfillment_status]
   };
@@ -119,14 +119,14 @@ async function register(body, ctx = {}) {
       do { conf = newConfirmation(); } while ((await c.query('SELECT 1 FROM dena_registrations WHERE confirmation = $1', [conf])).rowCount);
       const row = (await c.query(`INSERT INTO dena_registrations
         (confirmation, first_name, last_name, email, email_norm, phone, phone_norm, zip, method, street, unit, city, state, delivery_zip, address_norm,
-         lat, lng, distance_miles, address_verified, geocode_source, fulfillment_status, idempotency_key, ip_hash, needs_stand)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING *`,
+         lat, lng, distance_miles, address_verified, geocode_source, fulfillment_status, idempotency_key, ip_hash, needs_stand, stand_bowl)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) RETURNING *`,
         [conf, v.firstName, v.lastName, v.email, v.emailNorm, v.phone, v.phoneNorm, v.zip, v.method,
          v.method === 'delivery' ? v.street : null, v.method === 'delivery' ? (v.unit || null) : null, v.method === 'delivery' ? v.city : null,
          v.method === 'delivery' ? v.state : null, v.method === 'delivery' ? v.deliveryZip : null, v.addressNorm,
          geo && geo.status === 'found' ? geo.lat : null, geo && geo.status === 'found' ? geo.lng : null, geo && geo.miles != null ? geo.miles : null,
          geo ? geo.status === 'found' : null, geo ? (geo.source || geo.status) : null,
-         v.method === 'delivery' ? 'delivery_requested' : 'awaiting_pickup', key, ctx.ipHash || null, v.method === 'delivery' && v.needsStand])).rows[0];
+         v.method === 'delivery' ? 'delivery_requested' : 'awaiting_pickup', key, ctx.ipHash || null, v.method === 'delivery' && v.needsStand, v.method === 'delivery' && v.needsStand && v.standBowl])).rows[0];
       const remaining = s.total_inventory - active - 1;
       await audit(c, 'public', 'reserve', row.id, remaining + 1, remaining, row.confirmation + (v.method === 'delivery' ? ' (delivery)' : ' (pickup)'));
       const notices = await applyFlags(c, s, remaining);
@@ -227,17 +227,21 @@ async function adminUpdate(id, f, actor) {
         if (['delivery_requested', 'delivery_scheduled'].includes(n.fulfillment_status)) n.fulfillment_status = 'awaiting_pickup';
         if (n.fulfillment_status === 'delivered') n.fulfillment_status = 'picked_up';
       }
-      n.needs_stand = n.method === 'delivery' && (f.needsStand !== undefined ? !!f.needsStand : !!r.needs_stand);
-      const changed = Object.values(EDITABLE).filter(col => (r[col] ?? null) !== (n[col] ?? null));
+      const changed_extra = [];
+      const so = f.stand !== undefined ? f.stand : f.needsStand !== undefined ? (f.needsStand ? 'stand' : 'none') : (r.needs_stand ? (r.stand_bowl ? 'bowl' : 'stand') : 'none');
+      n.needs_stand = n.method === 'delivery' && (so === 'stand' || so === 'bowl');
+      n.stand_bowl = n.needs_stand && so === 'bowl';
+      if (n.stand_bowl !== !!r.stand_bowl) changed_extra.push('stand_bowl');
+      const changed = [...changed_extra, ...Object.values(EDITABLE).filter(col => (r[col] ?? null) !== (n[col] ?? null))];
       if (n.needs_stand !== !!r.needs_stand) changed.push('needs_stand');
       const row = (await c.query(`UPDATE dena_registrations SET first_name=$2,last_name=$3,email=$4,email_norm=$5,phone=$6,phone_norm=$7,zip=$8,method=$9,
         street=$10,unit=$11,city=$12,state=$13,delivery_zip=$14,address_norm=$15,notes=$16,delivery_scheduled_for=$17,fulfillment_status=$18,
-        address_verified=$19,geocode_source=$20,lat=$21,lng=$22,distance_miles=$23,needs_stand=$24,updated_at=now() WHERE id=$1 RETURNING *`,
+        address_verified=$19,geocode_source=$20,lat=$21,lng=$22,distance_miles=$23,needs_stand=$24,stand_bowl=$25,updated_at=now() WHERE id=$1 RETURNING *`,
         [r.id, n.first_name, n.last_name, n.email, n.email_norm, n.phone, n.phone_norm, n.zip, n.method,
          n.method === 'delivery' ? n.street : null, n.method === 'delivery' ? n.unit : null, n.method === 'delivery' ? n.city : null,
          n.method === 'delivery' ? n.state : null, n.method === 'delivery' ? n.delivery_zip : null, n.address_norm, n.notes, n.delivery_scheduled_for,
          n.fulfillment_status, n.method === 'delivery' ? n.address_verified : null, n.method === 'delivery' ? n.geocode_source : null,
-         n.method === 'delivery' ? n.lat : null, n.method === 'delivery' ? n.lng : null, n.method === 'delivery' ? n.distance_miles : null, n.needs_stand])).rows[0];
+         n.method === 'delivery' ? n.lat : null, n.method === 'delivery' ? n.lng : null, n.method === 'delivery' ? n.distance_miles : null, n.needs_stand, n.stand_bowl])).rows[0];
       if (changed.length) await audit(c, actor, 'edit', r.id, null, null, `${r.confirmation}: ${changed.join(', ')}`);
       return { ok: true, registration: adminRow(row) };
     });
@@ -541,7 +545,7 @@ async function driverData() {
       readyEmailsSent: act.filter(r => r.ready_sent_at).length },
     registrations: act.map(r => ({ id: r.id, confirmation: r.confirmation, name: `${r.first_name} ${r.last_name}`, phone: r.phone, zip: r.zip, method: r.method,
       address: r.method === 'delivery' ? mail.fullAddress(r) : '', mapsLink: r.method === 'delivery' ? mail.mapsLink(r) : '',
-      distance: r.distance_miles, needsStand: !!r.needs_stand, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], scheduledFor: r.delivery_scheduled_for,
+      distance: r.distance_miles, needsStand: !!r.needs_stand, standBowl: !!r.stand_bowl, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], scheduledFor: r.delivery_scheduled_for,
       readySentAt: r.ready_sent_at, fulfilledAt: r.fulfilled_at })),
     messages: { everyone: mail.PICKUP_CONTACT }
   };
@@ -570,7 +574,7 @@ async function exportCsv(type) {
     cols = [['Registration #', r => r.id], ['Confirmation #', r => r.confirmation], ['First Name', r => r.first_name], ['Last Name', r => r.last_name],
       ['Phone', r => r.phone], ['Email', r => r.email], ['Street Address', r => r.street], ['Apt/Unit', r => r.unit], ['City', r => r.city], ['State', r => r.state],
       ['ZIP', r => r.delivery_zip], ['Distance (mi)', r => r.distance_miles], ['Address Verified', r => r.address_verified === true ? 'Yes' : r.address_verified === false ? 'NO - check' : 'Admin entered'],
-      ['Tree Stand ($10 on delivery)', r => r.needs_stand ? 'YES - collect $10' : 'No'], ['Map Link', r => mail.mapsLink(r)], ['Fulfillment Status', r => FULFILL_LABEL[r.fulfillment_status]], ['Scheduled For', r => r.delivery_scheduled_for],
+      ['Tree Stand (collect on delivery)', r => r.needs_stand ? (r.stand_bowl ? 'Stand + water bowl - collect $15' : 'Stand - collect $10') : 'No'], ['Map Link', r => mail.mapsLink(r)], ['Fulfillment Status', r => FULFILL_LABEL[r.fulfillment_status]], ['Scheduled For', r => r.delivery_scheduled_for],
       ['Contacted', r => la(r.contacted_at)], ['Internal Notes', r => r.notes]];
   } else if (type === 'ornament') {
     rows = R.filter(r => r.ornament_selected && r.reservation_status === 'active');
@@ -580,7 +584,7 @@ async function exportCsv(type) {
     rows = R;
     cols = [['Registration #', r => r.id], ['Registered (Pacific)', r => la(r.created_at)], ['Confirmation #', r => r.confirmation], ['First Name', r => r.first_name],
       ['Last Name', r => r.last_name], ['Email', r => r.email], ['Phone', r => r.phone], ['ZIP', r => r.zip], ['Pickup/Delivery', r => r.method === 'delivery' ? 'Delivery' : 'Pickup'],
-      ['Delivery Address', r => r.method === 'delivery' ? mail.fullAddress(r) : ''], ['Tree Stand ($10)', r => r.needs_stand ? 'Yes' : ''], ['Reservation Status', statusLabel], ['Fulfillment Status', r => FULFILL_LABEL[r.fulfillment_status]],
+      ['Delivery Address', r => r.method === 'delivery' ? mail.fullAddress(r) : ''], ['Tree Stand', r => r.needs_stand ? (r.stand_bowl ? 'Stand + bowl $15' : 'Stand $10') : ''], ['Reservation Status', statusLabel], ['Fulfillment Status', r => FULFILL_LABEL[r.fulfillment_status]],
       ['Delivery Scheduled For', r => r.delivery_scheduled_for], ['Contacted', r => la(r.contacted_at)], ['Ornament Recipient', r => r.ornament_selected ? 'Yes' : ''],
       ['Ornament Status', r => r.ornament_selected ? r.ornament_status : ''], ['Confirmation Email', r => r.no_email ? 'never email' : r.email_status], ['Email Error', r => r.email_error], ['Canceled', r => la(r.canceled_at)], ['Canceled By', r => r.canceled_by], ['Cancel Reason', r => r.cancel_reason], ['Internal Notes', r => r.notes]];
   }
