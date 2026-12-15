@@ -7,7 +7,7 @@ const EVENT = {
   pickupLat: 34.185433, // US Census geocoder match for 2308 N Lincoln Ave, Altadena, CA 91001
   pickupLng: -118.159631,
   deliveryRadiusMiles: 5,
-  pickupDates: 'Monday, December 14 – Thursday, December 17, 2026',
+  pickupDates: 'Tuesday, December 15 – Friday, December 18, 2026',
   pickupHours: '10 AM – 5 PM',
   phone: '626-360-9820',
   siteUrl: 'https://waynesfashion.com',
