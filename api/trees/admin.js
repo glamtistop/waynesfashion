@@ -63,7 +63,10 @@ module.exports = async (req, res) => {
     return json(res, 200, out);
   } catch (e) {
     if (e.status) return json(res, e.status, { error: e.message });
+    if (e.code === 'NO_DB') return json(res, 503, { error: 'The database is not connected yet. In Vercel: Storage → create a Neon database → connect it to this project → redeploy.' });
     console.error('[dena] admin error', e.code || '', e.message);
+    if (/^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|28P01|28000|3D000)$/.test(String(e.code)) || /certificate|timeout/i.test(e.message))
+      return json(res, 503, { error: 'Can’t connect to the database (' + e.code + '). Check the database connection in Vercel, then redeploy.' });
     return json(res, 500, { error: 'Something went wrong. Please try again.' });
   }
 };
