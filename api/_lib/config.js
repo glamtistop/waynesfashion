@@ -24,7 +24,7 @@ function config() {
   return {
     databaseUrl: findDatabaseUrl(),
     resendKey: env('RESEND_API_KEY'),
-    emailFrom: env('EMAIL_FROM', "Christmas in DENA <trees@waynesfashion.com>"),
+    emailFrom: env('EMAIL_FROM', "Christmas in DENA <trees@mail.waynesfashion.com>"),
     replyTo: env('EMAIL_REPLY_TO', 'orders@waynesfashion.com'),
     adminNotify: env('ADMIN_NOTIFY_EMAIL').split(/[,;]/).map(s => s.trim()).filter(Boolean),
     adminUsers: parseUsers(env('ADMIN_USERS'), env('ADMIN_PASSWORD')),

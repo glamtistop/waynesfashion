@@ -35,7 +35,7 @@ Page titles/descriptions live in `seo.js` (fixed pages) and per-section fields i
 | `ADMIN_PASSWORD` | ✅ | Password for `/admin/trees/` (pick a long one). Or `ADMIN_USERS` = `Wayne:pass1;Tasha:pass2` for separate logins. |
 | `SESSION_SECRET` | ✅ | Any long random string (signs admin sessions). |
 | `RESEND_API_KEY` | ✅ for email | From resend.com (free tier is plenty). Verify the `waynesfashion.com` domain in Resend so mail isn't flagged as spam. |
-| `EMAIL_FROM` | optional | Default `Christmas in DENA <trees@waynesfashion.com>` (must be on the verified domain). |
+| `EMAIL_FROM` | optional | Default `Christmas in DENA <trees@mail.waynesfashion.com>` (must be on the verified Resend domain `mail.waynesfashion.com`). |
 | `EMAIL_REPLY_TO` | optional | Default `orders@waynesfashion.com`. |
 | `ADMIN_NOTIFY_EMAIL` | ✅ for alerts | Who gets new-registration / low-stock / sold-out / cancellation / ornament alerts. Comma-separate several. |
 | `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` | optional | Cloudflare Turnstile "verify you are human" check. Without it the form still has a honeypot, timing check and per-connection rate limits. |
