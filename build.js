@@ -46,3 +46,12 @@ const urls = [...all.filter(p => !p.noindex).map(p => p.path), '/trees'];
 fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(p => `  <url><loc>${DOMAIN}${p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(__dirname, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cart/\nDisallow: /checkout/\nDisallow: /order/\n\nSitemap: ${DOMAIN}/sitemap.xml\n`);
 console.log('Built', all.length, 'pages');
+
+/* On Vercel, refresh the saved copy of Print Queen 3D's catalog (used if printqueen3d.com is slow). Never fails the build. */
+if (process.env.VERCEL || process.env.PQ_REFRESH) {
+  require('./api/_lib/pq').loadLive().then(data => {
+    data.source = 'snapshot';
+    fs.writeFileSync(path.join(__dirname, 'pq-catalog.json'), JSON.stringify(data));
+    console.log('pq-catalog.json refreshed:', data.products.length, 'products');
+  }).catch(e => console.warn('pq-catalog.json kept as is:', e.message));
+}

@@ -22,11 +22,11 @@ function snapshot() {
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.setHeader('Allow', 'GET'); return send(res, 405, { error: 'Method not allowed' }, 'no-store'); }
-  if (memo && Date.now() - memo.at < TTL) return send(res, 200, memo.data, 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600');
+  if (memo && Date.now() - memo.at < TTL) return send(res, 200, memo.data, 'public, max-age=120, s-maxage=600, stale-while-revalidate=86400');
   try {
     const data = await loadLive();
     memo = { at: Date.now(), data };
-    return send(res, 200, data, 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600');
+    return send(res, 200, data, 'public, max-age=120, s-maxage=600, stale-while-revalidate=86400');
   } catch (e) {
     console.error('[pq] live catalog failed:', e.message);
     const snap = (memo && memo.data) || snapshot();

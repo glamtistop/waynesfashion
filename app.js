@@ -94,30 +94,12 @@ function home() {
     ${s.logo ? '' : `<span class="est">★ ${esc(s.est)} ★</span>`}
     <h1 class="hero-title">${s.logo ? `<img class="hero-logo" src="${esc(s.logo)}" ${s.logo.includes('/images/logo/waynes-fashion-logo') ? 'srcset="/images/logo/waynes-fashion-logo-600.webp 600w, /images/logo/waynes-fashion-logo-1200.webp 1200w" sizes="(max-width:700px) 92vw, 640px"' : ''} alt="${esc(s.name)} — EST. 1978 — Altadena clothing store and custom screen printing">` : `<span class="script">Wayne's</span> <span class="block">FASHION</span>`}</h1>
     <div class="slogan">${esc(s.slogan)}</div>
-    <p style="max-width:640px;margin:10px auto">${esc(s.heroText)}</p>
     <div class="tagline">${esc(s.tagline)}</div>
     <div class="home-cta">
       ${D.trees.enabled ? `<a class="btn big" href="/christmas-trees/">🎄 Order a Christmas Tree</a>` : ''}
       <a class="btn gold big" href="/shop/">🛍️ Shop All Departments</a>
     </div>
-  </section>
-  ${WF_SEO.homeDepts(D)}`;
-  denaBanner();
-}
-/* Christmas in DENA free-tree banner: text follows the live registration status; admins can hide it from /admin/trees/ */
-let denaStatus = null;
-async function denaBanner() {
-  try {
-    if (!denaStatus) { const r = await fetch('/api/trees/status', { cache: 'no-store' }); if (!r.ok) return; denaStatus = await r.json(); }
-    const s = denaStatus;
-    if (!s.bannerEnabled || typeof s.open !== 'boolean' || location.pathname !== '/' || $('#denaBanner')) return;
-    const el = document.createElement('a');
-    el.id = 'denaBanner'; el.className = 'dena-banner' + (s.open ? '' : ' closed'); el.href = '/trees'; el.setAttribute('data-full', '');
-    el.innerHTML = s.open
-      ? '<span class="dena-t">🎄 CHRISTMAS IN DENA — FREE CHRISTMAS TREES FOR DENA RESIDENTS</span><span class="dena-b">Register Now</span>'
-      : '<span class="dena-t">🎄 CHRISTMAS IN DENA — ALL CHRISTMAS TREES HAVE BEEN CLAIMED</span>';
-    app.prepend(el);
-  } catch (e) { /* banner is optional */ }
+  </section>`;
 }
 /* departments shown on the Shop page (Christmas trees have their own page) */
 const shopCats = () => WF_SEO.shopCats(D);

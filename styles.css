@@ -263,12 +263,7 @@ main:focus,main:focus-visible{outline:none}
 .other-pay{margin-top:10px;text-align:left}.other-pay summary{cursor:pointer;font-weight:800;padding:8px 0}
 
 /* Christmas in DENA homepage banner */
-.dena-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;margin:0 0 16px;padding:14px 16px;border-radius:var(--r);text-decoration:none;text-align:center;
   color:#fff;background:linear-gradient(135deg,#7d0a0c,#b3141a 45%,#0f4d2a);border:3px solid var(--gold);box-shadow:0 0 22px rgba(242,201,76,.3)}
-.dena-banner .dena-t{font-family:Anton,sans-serif;font-size:clamp(1.05rem,4vw,1.45rem);letter-spacing:.02em;line-height:1.2}
-.dena-banner .dena-b{display:inline-block;background:var(--gold);color:#3b0505;font-weight:800;border-radius:999px;padding:10px 22px;min-height:44px;line-height:24px;white-space:nowrap}
-.dena-banner:hover .dena-b{background:#ffe07a}
-.dena-banner.closed{background:linear-gradient(135deg,#3a0607,#6d0b0e 50%,#0c3a20)}
 /* --- real logo --- */
 .brand img#logoImg{height:64px;width:auto;max-width:62vw;object-fit:contain}
 .hero-logo{display:block;width:100%;max-width:640px;height:auto;margin:10px auto 4px}
