@@ -60,6 +60,12 @@ label.lb{display:block;font-weight:600;font-size:.86rem;margin:0 0 3px;color:#44
 @media(max-width:600px){.findbar{flex-direction:column;align-items:stretch}}
 .pk{display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;white-space:nowrap;padding:6px 8px;border-radius:10px;border:1px solid #bdb5a5;background:#fff}
 .pk input{width:22px;height:22px;accent-color:#0f4d2a;cursor:pointer}
+.selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:10px;border:1px dashed #0f4d2a;border-radius:12px;background:#f3faf5}
+.selbar #selCount{font-weight:700}
+th.selc,td.selc{width:40px;text-align:center}
+.selc input{width:22px;height:22px;accent-color:#0f4d2a;cursor:pointer}
+tr.sel td{background:#eef8f1}
+.rdy{display:inline-block;margin-top:4px;font-size:.75rem;font-weight:700;color:#0f4d2a;background:#e3f3e8;border-radius:999px;padding:1px 8px}
 .pk.on{background:#e3f3e8;border-color:#0f4d2a;color:#0f4d2a}
 .tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
 table{border-collapse:collapse;width:100%;font-size:.9rem}
@@ -169,10 +175,15 @@ details summary{cursor:pointer;font-weight:700}
         <select id="fFul" aria-label="Fulfillment"><option value="">All fulfillment</option><option value="awaiting_pickup">Awaiting Pickup</option><option value="delivery_requested">Delivery Requested</option><option value="delivery_scheduled">Delivery Scheduled</option><option value="picked_up">Picked Up</option><option value="delivered">Delivered</option></select>
         <select id="fOrn" aria-label="Ornament"><option value="">Ornament: any</option><option value="yes">Ornament recipients</option><option value="no">Not selected</option></select>
       </div>
+      <div class="selbar" id="selBar">
+        <span id="selCount">Tick the box next to names to select them</span>
+        <button class="btn p" type="button" id="readyBtn" disabled>📧 Email selected: tree ready for pickup</button>
+        <button class="btn sm" type="button" id="selClear" hidden>Clear selection</button>
+      </div>
       <div class="muted" id="count" style="margin:0 0 6px;font-size:.88rem"></div>
       <div class="tbl"><table>
         <thead><tr>
-          <th data-k="last_name">Name</th><th data-k="fulfillment_status">Picked Up</th><th data-k="id">Reg #</th><th data-k="created_at">Registered</th><th data-k="email">Email</th><th data-k="phone">Phone</th><th data-k="zip">ZIP</th>
+          <th class="selc"><input type="checkbox" id="selAll" aria-label="Select all shown"></th><th data-k="last_name">Name</th><th data-k="fulfillment_status">Picked Up</th><th data-k="id">Reg #</th><th data-k="created_at">Registered</th><th data-k="email">Email</th><th data-k="phone">Phone</th><th data-k="zip">ZIP</th>
           <th data-k="method">Pickup / Delivery</th><th data-k="street">Delivery Address</th><th data-k="reservation_status">Reservation</th><th data-k="fulfillment_status">Fulfillment</th>
           <th data-k="ornament_selected">Ornament</th><th data-k="notes">Internal Notes</th>
         </tr></thead>
