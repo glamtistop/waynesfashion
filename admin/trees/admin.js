@@ -7,6 +7,7 @@
   const ORN = { none: '—', selected: 'Selected', contacted: 'Contacted', personalization_received: 'Personalization received', in_production: 'In production', completed: 'Completed / delivered' };
   const LINK = 'https://waynesfashion.com/trees';
   let data = null, sortK = 'id', sortDir = 1, openId = null;
+  const selected = new Set(); // ids ticked for the "ready for pickup" email
 
   const fmtDate = d => d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   const addr = r => [r.street, r.unit, r.city && `${r.city}, ${r.state || 'CA'} ${r.delivery_zip || ''}`].filter(Boolean).join(', ');
@@ -108,8 +109,13 @@
   function renderRows() {
     const list = filtered();
     $('count').textContent = `${list.length} of ${data.registrations.length} registration${data.registrations.length === 1 ? '' : 's'}`;
-    $('rows').innerHTML = list.length ? list.map(r => `<tr data-id="${r.id}" class="${r.reservation_status === 'canceled' ? 'cx' : ''}" tabindex="0">
-      <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b></td>
+    const vis = list.filter(canReady);
+    $('selAll').checked = vis.length > 0 && vis.every(r => selected.has(r.id));
+    $('selAll').indeterminate = !$('selAll').checked && vis.some(r => selected.has(r.id));
+    selBar();
+    $('rows').innerHTML = list.length ? list.map(r => `<tr data-id="${r.id}" class="${r.reservation_status === 'canceled' ? 'cx' : ''}${selected.has(r.id) ? ' sel' : ''}" tabindex="0">
+      <td class="selc" onclick="event.stopPropagation()">${canReady(r) ? `<input type="checkbox" data-sel="${r.id}" ${selected.has(r.id) ? 'checked' : ''} aria-label="Select ${esc(r.first_name + ' ' + r.last_name)}">` : ''}</td>
+      <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b>${r.ready_sent_at ? `<br><span class="rdy" title="Ready-for-pickup email sent ${esc(fmtDate(r.ready_sent_at))}">✉ Ready email sent ${esc(fmtDate(r.ready_sent_at))}</span>` : ''}</td>
       <td class="nw">${pickedCell(r)}</td>
       <td class="nw"><b>${r.id}</b><br><span class="muted">${esc(r.confirmation)}</span></td>
       <td class="nw">${esc(fmtDate(r.created_at))}</td>
@@ -121,9 +127,43 @@
       <td><span class="pill ${r.reservation_status === 'active' ? 's-reserved' : 's-canceled'}">${r.reservation_status === 'active' ? 'Reserved' : 'Canceled'}</span>${r.contacted_at ? '<br><span class="muted" style="font-size:.8rem">contacted</span>' : ''}</td>
       <td><span class="pill f-${esc(r.fulfillment_status)}">${esc(FUL[r.fulfillment_status])}</span>${r.delivery_scheduled_for ? `<br><span class="muted" style="font-size:.8rem">${esc(r.delivery_scheduled_for)}</span>` : ''}</td>
       <td>${r.ornament_selected ? `<span class="pill o-yes">✨ ${esc(ORN[r.ornament_status])}</span>` : ''}</td>
-      <td style="max-width:220px">${esc((r.notes || '').slice(0, 120))}</td></tr>`).join('') : '<tr><td colspan="13" class="muted" style="padding:18px">No registrations match.</td></tr>';
+      <td style="max-width:220px">${esc((r.notes || '').slice(0, 120))}</td></tr>`).join('') : '<tr><td colspan="14" class="muted" style="padding:18px">No registrations match.</td></tr>';
   }
   ['q', 'fMethod', 'fRes', 'fFul', 'fOrn'].forEach(id => $(id).addEventListener('input', renderRows));
+
+  /* ---------- Select names → "your tree is ready for pickup" email ---------- */
+  function canReady(r) { return r.reservation_status === 'active' && r.method === 'pickup'; }
+  function selBar() {
+    const valid = new Set(data.registrations.filter(canReady).map(r => r.id));
+    [...selected].forEach(id => { if (!valid.has(id)) selected.delete(id); });
+    const n = selected.size;
+    $('selCount').textContent = n ? `${n} selected` : 'Tick the box next to names to select them';
+    $('readyBtn').disabled = !n;
+    $('readyBtn').textContent = n ? `📧 Email ${n} selected: tree ready for pickup` : '📧 Email selected: tree ready for pickup';
+    $('selClear').hidden = !n;
+  }
+  $('rows').addEventListener('change', e => {
+    const cb = e.target.closest('input[data-sel]'); if (!cb) return;
+    e.stopPropagation();
+    const id = +cb.dataset.sel; cb.checked ? selected.add(id) : selected.delete(id);
+    cb.closest('tr').classList.toggle('sel', cb.checked); renderRows();
+  });
+  $('selAll').onchange = () => { filtered().filter(canReady).forEach(r => $('selAll').checked ? selected.add(r.id) : selected.delete(r.id)); renderRows(); };
+  $('selClear').onclick = () => { selected.clear(); renderRows(); };
+  $('readyBtn').onclick = async () => {
+    const people = data.registrations.filter(r => selected.has(r.id));
+    if (!people.length) return;
+    const again = people.filter(r => r.ready_sent_at).length;
+    const names = people.slice(0, 12).map(r => '• ' + r.first_name + ' ' + r.last_name).join('\n') + (people.length > 12 ? `\n…and ${people.length - 12} more` : '');
+    if (!confirm(`Email ${people.length} ${people.length === 1 ? 'person' : 'people'}: “Your Christmas tree is ready for pickup!”\n\n${names}${again ? `\n\n(${again} already got this email — they'll get it again.)` : ''}\n\nSend now?`)) return;
+    $('readyBtn').disabled = true; $('readyBtn').textContent = 'Sending…';
+    try {
+      const j = await api('send_ready', { ids: people.map(r => r.id) });
+      if (j.sent) selected.clear();
+      toast(j.failed ? `Sent ${j.sent}; ${j.failed} could not be sent${j.error ? ' — ' + j.error : ''}` : `✅ “Ready for pickup” email sent to ${j.sent} ${j.sent === 1 ? 'person' : 'people'}`, !!j.failed, !j.failed);
+    } catch (er) { toast(er.message, true); }
+    await load().catch(() => {});
+  };
 
   /* ---------- Picked up / delivered check-off ---------- */
   function pickedCell(r) {

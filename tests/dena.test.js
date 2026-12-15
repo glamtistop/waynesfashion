@@ -320,6 +320,25 @@ test('confirmation says we will contact you; email-everyone update sends once pe
   assert.equal((await admin('send_update', {})).body.sent, 0, 'nobody emailed twice');
 });
 
+test('selected people get the "ready for pickup" email; deliveries/canceled are skipped', async () => {
+  const st0 = (await admin('list')).body.stats; await admin('inventory', { total: st0.totalInventory + 3, reason: 'test room' });
+  const a = (await reg()).body.registration, b2 = (await reg()).body.registration;
+  const L = (await admin('list')).body.registrations;
+  const ids = [a, b2].map(x => L.find(r => r.confirmation === x.confirmation).id);
+  const del = L.find(r => r.method === 'delivery' && r.reservation_status === 'active');
+  assert.equal((await admin('send_ready', { ids: [] })).status, 422);
+  const before = sent.length;
+  const j = (await admin('send_ready', { ids: del ? [...ids, del.id] : ids })).body;
+  assert.equal(j.sent, 2); assert.equal(j.failed, 0); assert.equal(j.skipped, del ? 1 : 0);
+  const got = sent.slice(before);
+  assert.equal(got.length, 2);
+  assert.ok(got.every(e => /ready for pickup/i.test(e.subject) && /2308 N\. Lincoln/.test(e.text)));
+  assert.deepEqual(got.map(e => e.to[0]).sort(), [a, b2].map(x => L.find(r => r.confirmation === x.confirmation).email).sort());
+  const after = (await admin('list')).body;
+  assert.ok(ids.every(id => after.registrations.find(r => r.id === id).ready_sent_at));
+  assert.ok(after.audit.some(x => x.action === 'ready_email' && x.details.includes(a.confirmation)));
+});
+
 test('delete one test registration frees its tree', async () => {
   const r = (await reg({ firstName: 'Nandi', lastName: 'Testcase' })).body.registration;
   const before = (await admin('list')).body;

@@ -70,6 +70,44 @@ function reservationUpdate(r) {
   return { subject, html, text };
 }
 
+/* "Your tree is ready for pickup" — sent from the admin page to the people you select */
+function readyForPickup(r) {
+  const subject = `🎄 Your Christmas tree is ready for pickup! ${r.confirmation} — Christmas in DENA`;
+  const html = shell(`
+<tr><td style="padding:22px 24px 6px;" align="center">
+  <div style="font-family:Georgia,'Times New Roman',serif;font-size:25px;font-weight:bold;color:${GREEN};line-height:1.25;">🎄 YOUR CHRISTMAS TREE IS READY FOR PICKUP!</div>
+  <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)}, great news — your free Christmas tree is ready. Come pick it up during pickup hours.</p>
+</td></tr>
+<tr><td style="padding:6px 24px 4px;">
+  <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;">
+    <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">📍 PICKUP LOCATION</div>
+    <div style="font-size:16px;margin:4px 0 10px;">${esc(EVENT.pickupAddressLine1)}<br>${esc(EVENT.pickupAddressLine2)}</div>
+    <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">📅 PICKUP DATES</div>
+    <div style="font-size:16px;margin:4px 0 10px;">${esc(EVENT.pickupDates)}</div>
+    <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🕙 PICKUP HOURS</div>
+    <div style="font-size:16px;margin:4px 0 14px;">${esc(EVENT.pickupHours)}</div>
+    <a href="${EVENT.directionsUrl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;">Get Directions</a>
+  </div></td></tr>
+<tr><td style="padding:8px 24px;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
+    ${row('Name', esc(r.first_name + ' ' + r.last_name))}
+    ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
+  </table>
+</td></tr>
+<tr><td style="padding:12px 24px 6px;font-size:15px;line-height:1.5;">
+  Please show your <b>confirmation number</b> when you arrive. <b style="color:${GREEN};">Stands &amp; water bowls</b> are available on-site for purchase and installation, if needed.
+</td></tr>
+<tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
+  Questions? Call <a href="tel:6263609820" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
+  You received this email because you reserved a tree at waynesfashion.com/trees.
+</td></tr>`, { preheader: `Your tree is ready — pick it up at ${EVENT.pickupAddress}, ${EVENT.pickupHours}` });
+  const text = ['YOUR CHRISTMAS TREE IS READY FOR PICKUP!', '', `Hi ${r.first_name}, great news — your free Christmas tree is ready. Come pick it up during pickup hours.`, '',
+    `PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, `Directions: ${EVENT.directionsUrl}`, '',
+    `Confirmation #: ${r.confirmation} (please show it when you arrive)`, 'Stands & water bowls are available on-site for purchase and installation, if needed.', '',
+    `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
+  return { subject, html, text };
+}
+
 function customerConfirmation(r) {
   const pickup = r.method === 'pickup';
   const subject = `Your Christmas tree is reserved! Confirmation ${r.confirmation} — Christmas in DENA`;
@@ -222,4 +260,4 @@ async function sendBatch(items) {
 /* new reservations: admin alert list plus the order-information recipients (no duplicates) */
 const sendOrder = msg => { const c = config(), seen = new Set(); return send([...c.adminNotify, ...c.orderNotify].filter(e => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())), msg); };
 
-module.exports = { customerConfirmation, reservationUpdate, PICKUP_CONTACT, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, sendBatch, fullAddress, mapsLink };
+module.exports = { customerConfirmation, readyForPickup, reservationUpdate, PICKUP_CONTACT, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, sendBatch, fullAddress, mapsLink };
