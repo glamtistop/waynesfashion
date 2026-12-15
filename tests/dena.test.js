@@ -20,6 +20,10 @@ function mockServer() {
   return http.createServer((req, res) => {
     let b = ''; req.on('data', c => { b += c; }); req.on('end', () => {
       const u = new URL(req.url, 'http://x');
+      if (u.pathname === '/emails/batch') {
+        if (failEmails) { res.writeHead(500); return res.end('{"message":"boom"}'); }
+        sent.push(...JSON.parse(b)); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"data":[]}');
+      }
       if (u.pathname === '/emails') {
         if (failEmails) { res.writeHead(500); return res.end('{"message":"boom"}'); }
         sent.push(JSON.parse(b)); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"id":"x"}');
@@ -295,6 +299,25 @@ test('check off picked up emails the admins; undo works; renewed session cookie'
   assert.equal(m.length, 1); assert.ok(m[0].to.includes('nelsonfashionfactory@gmail.com'));
   assert.equal((await admin('fulfillment', { id, status: 'picked_up' })).body.email, null, 'no duplicate email');
   assert.equal((await admin('fulfillment', { id, status: 'awaiting_pickup' })).body.registration.fulfillment_status, 'awaiting_pickup');
+});
+
+test('confirmation says we will contact you; email-everyone update sends once per person', async () => {
+  const st0 = (await admin('list')).body.stats; await admin('inventory', { total: st0.totalInventory + 3, reason: 'test room' });
+  const r = (await reg()).body.registration;
+  const conf = await emailsWhere(e => e.subject && e.subject.includes(r.confirmation) && /reserved/i.test(e.subject));
+  assert.match(conf[0].text, /We will contact you when your tree is available for pickup/);
+  assert.ok((await admin('list')).body.registrations.find(x => x.confirmation === r.confirmation).update_sent_at, 'new confirmations count as updated');
+  await sql("UPDATE dena_registrations SET update_sent_at = NULL WHERE reservation_status = 'active'");
+  const active = (await admin('list')).body.stats.confirmed;
+  const before = sent.length;
+  const j = (await admin('send_update', {})).body;
+  assert.equal(j.sent, active); assert.equal(j.failed, 0);
+  const ups = sent.slice(before);
+  assert.equal(ups.length, active);
+  assert.ok(ups.every(e => /We'll contact you/.test(e.subject) && e.to.length === 1));
+  assert.ok(ups.some(e => /available for pickup/.test(e.text)));
+  assert.equal((await admin('list')).body.stats.updateNotSent, 0);
+  assert.equal((await admin('send_update', {})).body.sent, 0, 'nobody emailed twice');
 });
 
 test('delete one test registration frees its tree', async () => {

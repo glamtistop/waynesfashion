@@ -59,9 +59,11 @@ CREATE TABLE IF NOT EXISTS dena_registrations (
   ornament_personalization TEXT,
   notes TEXT,
   email_status TEXT NOT NULL DEFAULT 'pending',
+  update_sent_at TIMESTAMPTZ,
   idempotency_key TEXT UNIQUE,
   ip_hash TEXT
 );
+ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS update_sent_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS dena_active_email ON dena_registrations (email_norm) WHERE reservation_status = 'active';
 CREATE UNIQUE INDEX IF NOT EXISTS dena_active_phone ON dena_registrations (phone_norm) WHERE reservation_status = 'active';
 CREATE UNIQUE INDEX IF NOT EXISTS dena_active_address ON dena_registrations (address_norm) WHERE reservation_status = 'active' AND address_norm IS NOT NULL;
