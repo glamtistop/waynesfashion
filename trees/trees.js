@@ -175,7 +175,7 @@
       case 'ADDRESS_NOT_FOUND': $('areaAlert').textContent = j.error; return showErrors(j.errors || {});
       case 'CLOSED': setCta(false); show('stClosed'); return $('register').scrollIntoView();
       default:
-        $('formAlert').textContent = j.error || 'Something went wrong and nothing was reserved. Please try again, or call 626-360-9820.';
+        $('formAlert').textContent = j.error || 'Something went wrong and nothing was reserved. Please try again, or call or text 310-936-1893.';
         return focusAlert();
     }
   });
