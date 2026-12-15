@@ -61,12 +61,36 @@
       "source": "/music/",
       "destination": "/music-usb-speakers/",
       "permanent": true
+    },
+    {
+      "source": "/swiftbrew",
+      "destination": "/swift-brew",
+      "permanent": true
+    },
+    {
+      "source": "/swift-brew-co",
+      "destination": "/swift-brew",
+      "permanent": true
+    },
+    {
+      "source": "/Swift-Brew",
+      "destination": "/swift-brew",
+      "permanent": true
+    },
+    {
+      "source": "/SwiftBrew",
+      "destination": "/swift-brew",
+      "permanent": true
     }
   ],
   "rewrites": [
     {
       "source": "/trees",
       "destination": "/trees/index.html"
+    },
+    {
+      "source": "/swift-brew",
+      "destination": "/swift-brew/index.html"
     },
     {
       "source": "/admin/trees",
@@ -178,6 +202,23 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/swift-brew(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
         }
       ]
     }

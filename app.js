@@ -25,7 +25,7 @@ async function init() {
   window.addEventListener('popstate', route);
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="/"]');
-    if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download') || a.hasAttribute('data-full') || /^\/(trees|admin\/(trees|inquiries))(\/|$|\?|#)/i.test(a.getAttribute('href'))) return;
+    if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download') || a.hasAttribute('data-full') || /^\/(trees|swift-brew|admin\/(trees|inquiries))(\/|$|\?|#)/i.test(a.getAttribute('href'))) return;
     e.preventDefault(); go(a.getAttribute('href'));
   });
   chrome(); route();
@@ -39,7 +39,7 @@ function chrome() {
   const navCats = D.categories.filter(c => c.showInNav);
   $('#nav').innerHTML = [
     ['/', 'Home'], ...(D.trees.enabled ? [['/christmas-trees/', '🎄 Christmas Trees', 'tree']] : []),
-    ['/shop/', 'All Departments'], ...navCats.map(c => ['/' + c.id + '/', c.title]),
+    ['/swift-brew', '☕ Swift Brew'], ['/shop/', 'All Departments'], ...navCats.map(c => ['/' + c.id + '/', c.title]),
     ['/request-an-item/', 'Request an Item'], ['/cart/', '🛒 Cart (' + cart.length + ')'], ['/contact/', 'Contact']
   ].map(([h, t, cls]) => `<a href="${h}" class="${cls || ''}">${esc(t)}</a>`).join('');
   $('#footer').innerHTML = `
@@ -48,7 +48,7 @@ function chrome() {
     <p>${esc(s.address)} • <a href="${telHref(s.phone)}">${esc(s.phone)}</a> • <a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>
     <nav class="foot-depts" aria-label="Departments">${shopCats().map(c => `<a href="/${c.id}/">${esc(c.title)}</a>`).join('')}</nav>
     <p>${esc(s.hours || '')}</p>
-    <p><a href="/request-an-item/">Request an Item</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/refund-policy/">Refund Policy</a><a href="/admin/">Admin</a></p>
+    <p><a href="/request-an-item/">Request an Item</a><a href="/swift-brew">Swift Brew</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/refund-policy/">Refund Policy</a><a href="/admin/">Admin</a></p>
     <p>© ${new Date().getFullYear()} ${esc(s.name)}. ${esc(s.est)}</p>`;
 }
 
@@ -60,6 +60,7 @@ function route() {
   const key = '/' + (seg ? seg + '/' : '');
   document.querySelectorAll('#nav a').forEach(x => { const on = x.getAttribute('href') === key; x.classList.toggle('active', on); on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'); });
   if (seg.toLowerCase() === 'trees') { location.replace('/trees' + location.search + location.hash); return; }
+  if (seg.toLowerCase() === 'swift-brew') { location.replace('/swift-brew' + location.search + location.hash); return; }
   if (seg === 'admin' && (parts[1] || '').toLowerCase() === 'trees') { location.replace('/admin/trees/'); return; }
   const fixed = { '': home, shop, 'christmas-trees': trees,
     /* Custom UV & 3D Prints mirrors Print Queen 3D's live collections (pq.js) */

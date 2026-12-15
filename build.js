@@ -9,8 +9,8 @@ const tpl = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const all = pages(D), today = new Date().toISOString().slice(0, 10);
 const navList = all.filter(p => !p.noindex && !/\/(order|prices)\/$/.test(p.path) && !['/privacy-policy/', '/refund-policy/'].includes(p.path));
-const nav = navList.map(p => `<a href="${p.path}">${esc(p.kind === 'home' ? 'Home' : p.h1)}</a>`).join('');
-const footer = all.filter(p => !p.noindex).map(p => `<a href="${p.path}">${esc(p.kind === 'home' ? 'Home' : p.h1)}</a>`).join('');
+const nav = navList.map(p => `<a href="${p.path}">${esc(p.kind === 'home' ? 'Home' : p.h1)}</a>`).join('') + '<a href="/swift-brew">☕ Swift Brew</a>'; // standalone page (swift-brew/index.html)
+const footer = all.filter(p => !p.noindex).map(p => `<a href="${p.path}">${esc(p.kind === 'home' ? 'Home' : p.h1)}</a>`).join('') + '<a href="/swift-brew">Swift Brew</a>';
 /* Custom UV & 3D Prints: list the real Print Queen 3D collections and products (with their real prices) in the HTML and as Product/Offer data */
 let PQ = null; try { PQ = JSON.parse(fs.readFileSync(path.join(__dirname, 'pq-catalog.json'), 'utf8')); } catch { /* optional */ }
 const PQ_PATH = '/custom-uv-3d-prints/';
@@ -42,7 +42,7 @@ for (const p of all) {
   fs.writeFileSync(path.join(dir, 'index.html'), render(p));
 }
 fs.writeFileSync(path.join(__dirname, '404.html'), render({ path: '/', title: "Page not found | Wayne's Fashion", desc: '', h1: 'Page not found', noindex: true }));
-const urls = [...all.filter(p => !p.noindex).map(p => p.path), '/trees'];
+const urls = [...all.filter(p => !p.noindex).map(p => p.path), '/trees', '/swift-brew'];
 fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(p => `  <url><loc>${DOMAIN}${p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(__dirname, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cart/\nDisallow: /checkout/\nDisallow: /order/\n\nSitemap: ${DOMAIN}/sitemap.xml\n`);
 console.log('Built', all.length, 'pages');
