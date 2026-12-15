@@ -26,6 +26,8 @@ function mockServer() {
       }
       if (u.pathname === '/emails') {
         if (failEmails) { res.writeHead(500); return res.end('{"message":"boom"}'); }
+        if (/bounce422@/.test(b)) { res.writeHead(422); return res.end('{"name":"validation_error","message":"Invalid `to` field. The email address needs to follow the `email@example.com` format."}'); }
+        if (/sandbox403@/.test(b)) { res.writeHead(403); return res.end('{"name":"validation_error","message":"You can only send testing emails to your own email address"}'); }
         sent.push(JSON.parse(b)); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"id":"x"}');
       }
       const addr = u.searchParams.get('address') || u.searchParams.get('q') || '';
@@ -68,7 +70,7 @@ test.before(async () => {
   server = spawn(process.execPath, [path.join(__dirname, '..', 'scripts', 'dev-server.js'), String(PORT)], {
     env: { ...process.env, DATABASE_URL: dbUrl(), ADMIN_PASSWORD: PW, SESSION_SECRET: 'test-secret', RESEND_API_KEY: 're_test',
       RESEND_API_URL: `http://localhost:${MOCK_PORT}/emails`, ADMIN_NOTIFY_EMAIL: 'owner@example.com, staff@example.com',
-      CENSUS_GEOCODER_URL: `http://localhost:${MOCK_PORT}/census`, NOMINATIM_URL: `http://localhost:${MOCK_PORT}/osm`, GEOCODE_DISABLED: '' },
+      CENSUS_GEOCODER_URL: `http://localhost:${MOCK_PORT}/census`, NOMINATIM_URL: `http://localhost:${MOCK_PORT}/osm`, GEOCODE_DISABLED: '', EMAIL_DNS_CHECK: 'off' },
     stdio: ['ignore', 'pipe', 'pipe'] });
   server.stderr.on('data', d => { if (process.env.DEBUG) process.stderr.write(d); });
   for (let i = 0; i < 50; i++) { try { await fetch(BASE + '/api/trees/status'); break; } catch { await wait(100); } }
@@ -352,8 +354,8 @@ test('selected people get the "ready for pickup" email; deliveries/canceled are 
   const got = sent.slice(before);
   assert.equal(got.length, 2);
   assert.ok(got.every(e => /ready for pickup/i.test(e.subject) && /2308 N\. Lincoln/.test(e.text)));
-  assert.ok(got.every(e => /213-936-1893/.test(e.text) && /Reply 1 if you need a tree stand \(\$10\) or 2/.test(e.text) && /estimated arrival time/.test(e.text)), 'text-back stand + arrival line');
-  assert.ok(got.every(e => e.html.includes('sms:+12139361893?&amp;body=') || e.html.includes('sms:+12139361893?&body=')), 'tap-to-text buttons');
+  assert.ok(got.every(e => /310-936-1893/.test(e.text) && /Reply 1 if you need a tree stand \(\$10\) or 2/.test(e.text) && /estimated arrival time/.test(e.text)), 'text-back stand + arrival line');
+  assert.ok(got.every(e => e.html.includes('sms:+13109361893?&amp;body=') || e.html.includes('sms:+13109361893?&body=')), 'tap-to-text buttons');
   assert.deepEqual(got.map(e => e.to[0]).sort(), [a, b2].map(x => L.find(r => r.confirmation === x.confirmation).email).sort());
   const after = (await admin('list')).body;
   assert.ok(ids.every(id => after.registrations.find(r => r.id === id).ready_sent_at));
@@ -409,6 +411,45 @@ test('move a tree to a new customer: old marked TEST, new is last, no emails, in
   const o = L1.registrations.find(x => x.id === old.id);
   assert.equal(o.reservation_status, 'canceled'); assert.match(o.notes, /^TEST/); assert.match(o.cancel_reason, new RegExp('#' + n.id));
   assert.equal((await admin('replace', { id: old.id, fields: { firstName: 'A', lastName: 'B', email: 'a@b.co', phone: '6262019998', zip: '91001' } })).status, 409, 'canceled entry has no tree');
+});
+
+test('email checks: bad domains rejected, provider-rejected address not processed, failures show who/why, canceled-by, never-email', async () => {
+  const V = require('../api/_lib/validate.js');
+  const fake = map => ({ resolveMx: async d => { const v = map[d]; if (v instanceof Error) throw v; return v || []; }, resolve4: async d => { const v = map['A:' + d]; if (v instanceof Error) throw v; if (!v) throw Object.assign(new Error('x'), { code: 'ENODATA' }); return v; } });
+  const nf = Object.assign(new Error('nf'), { code: 'ENOTFOUND' }), to = Object.assign(new Error('t'), { code: 'ETIMEOUT' });
+  assert.equal(await V.emailDomainOk('a@gmail.com', fake({ 'gmail.com': [{ exchange: 'gmail-smtp-in.l.google.com', priority: 5 }] })), true);
+  assert.equal(await V.emailDomainOk('a@gmial.com', fake({ 'gmial.com': nf, 'A:gmial.com': nf })), false, 'typo domain');
+  assert.equal(await V.emailDomainOk('a@example.com', fake({ 'example.com': [{ exchange: '.', priority: 0 }] })), false, 'null MX');
+  assert.equal(await V.emailDomainOk('a@slow.com', fake({ 'slow.com': to, 'A:slow.com': to })), true, 'DNS trouble never blocks');
+
+  const L0 = (await admin('list')).body;
+  const b = await reg({ email: 'bounce422@example.com' });
+  assert.equal(b.status, 422); assert.match(b.body.errors.email, /can’t receive email/);
+  assert.equal((await sql(`SELECT count(*)::int n FROM dena_registrations WHERE email='bounce422@example.com'`))[0].n, 0, 'order not processed');
+  assert.equal((await admin('list')).body.stats.remaining, L0.stats.remaining, 'tree returned');
+
+  const f = await reg({ email: 'sandbox403@example.com' });
+  assert.equal(f.status, 201, 'a sending problem (not a bad address) keeps the reservation');
+  const L1 = (await admin('list')).body, fr = L1.registrations.find(r => r.email === 'sandbox403@example.com');
+  assert.equal(fr.email_status, 'failed'); assert.match(fr.email_error, /HTTP 403.*own email address/);
+  assert.ok(L1.stats.emailFailures >= 1);
+
+  const victim = L1.registrations.find(r => r.reservation_status === 'active' && r.id !== fr.id && !r.ornament_selected);
+  await admin('cancel', { id: victim.id, reason: 'duplicate' });
+  const cv = (await admin('list')).body.registrations.find(r => r.id === victim.id);
+  assert.equal(cv.canceled_by, 'Wayne', 'shows who canceled');
+  await admin('restore', { id: victim.id });
+
+  // never-email: failed count excludes them; ready / update / resend skip them
+  await admin('no_email', { id: fr.id, on: true });
+  const L2 = (await admin('list')).body;
+  assert.equal(L2.stats.emailFailures, L1.stats.emailFailures - 1, 'not counted as failed');
+  sent.length = 0;
+  const rd = await admin('send_ready', { ids: [fr.id] });
+  assert.equal(rd.body.sent, 0); assert.equal(sent.filter(m => JSON.stringify(m).includes('sandbox403@')).length, 0);
+  assert.equal((await admin('resend', { id: fr.id })).status, 409);
+  await admin('send_update', { resend: true });
+  assert.equal(sent.filter(m => JSON.stringify(m).includes('sandbox403@')).length, 0, 'never in email-everyone');
 });
 
 test('delete one test registration frees its tree', async () => {

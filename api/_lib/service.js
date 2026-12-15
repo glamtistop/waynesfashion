@@ -85,6 +85,9 @@ async function register(body, ctx = {}) {
 
   const { ok, errors, value: v } = V.validateRegistration(body);
   if (!ok) return err(422, { code: 'INVALID', error: 'Please correct the highlighted fields.', errors });
+  const BAD_EMAIL = 'This email address can’t receive email. Please check it for typos (example: name@gmail.com).';
+  if (process.env.EMAIL_DNS_CHECK !== 'off' && !(await (ctx.emailCheck || V.emailDomainOk)(v.email)))
+    return err(422, { code: 'INVALID', error: 'Please correct the highlighted fields.', errors: { email: BAD_EMAIL } });
 
   let geo = null;
   if (v.method === 'delivery') {
@@ -146,8 +149,19 @@ async function register(body, ctx = {}) {
     sendInventoryNotices(result.notices)
   ]);
   const emailStatus = cust.status === 'fulfilled' ? cust.value.status : 'failed';
+  const emailError = cust.status === 'fulfilled' ? (cust.value.error || null) : String(cust.reason && cust.reason.message || cust.reason).slice(0, 300);
+  // The email provider rejected the address itself (HTTP 422): the order is not processed — the tree goes back and the person is asked to fix their email.
+  if (emailStatus === 'failed' && /^HTTP 422/.test(emailError || '') && /email|to/i.test(emailError)) {
+    await tx(async c => {
+      const { s, remaining } = await lockSettings(c);
+      await c.query('DELETE FROM dena_registrations WHERE id = $1', [r.id]);
+      await audit(c, 'system', 'invalid_email', null, remaining, remaining + 1, `Not processed — invalid email ${r.email} (${r.confirmation}, ${r.first_name} ${r.last_name})`);
+      await applyFlags(c, s, remaining + 1); await resetOrnamentFlag(c);
+    }).catch(e => console.error('[dena] invalid-email cleanup failed', e.message));
+    return err(422, { code: 'INVALID', error: 'Please correct the highlighted fields.', errors: { email: BAD_EMAIL } });
+  }
   // new confirmations already say "we will contact you when your tree is available", so they count as updated
-  await query(`UPDATE dena_registrations SET email_status = $1, update_sent_at = CASE WHEN $1 = 'sent' THEN now() ELSE update_sent_at END WHERE id = $2`, [emailStatus, r.id]).catch(() => {});
+  await query(`UPDATE dena_registrations SET email_status = $1, email_error = $3, update_sent_at = CASE WHEN $1 = 'sent' THEN now() ELSE update_sent_at END WHERE id = $2`, [emailStatus, r.id, emailStatus === 'sent' ? null : emailError]).catch(() => {});
   return err(201, { ok: true, registration: publicView(r), emailStatus });
 }
 const dupMessage = () => `Our records show this household has already reserved a Christmas tree (one tree per household). If you think this is a mistake, please call ${EVENT.phone}.`;
@@ -166,8 +180,8 @@ async function adminList() {
     pickupRequests: act.filter(r => r.method === 'pickup').length, deliveryRequests: act.filter(r => r.method === 'delivery').length,
     completedPickups: act.filter(r => r.fulfillment_status === 'picked_up').length, completedDeliveries: act.filter(r => r.fulfillment_status === 'delivered').length,
     ornamentsSelected: act.filter(r => r.ornament_selected).length, ornamentLimit: EVENT.ornamentLimit,
-    canceled: R.length - act.length, emailFailures: act.filter(r => r.email_status === 'failed').length,
-    updateNotSent: act.filter(r => !r.update_sent_at).length
+    canceled: R.length - act.length, emailFailures: act.filter(r => r.email_status === 'failed' && !r.no_email).length,
+    updateNotSent: act.filter(r => !r.update_sent_at && !r.no_email).length
   };
   return { stats, settings: { registrationOpen: s.registration_open, bannerEnabled: s.banner_enabled, open: s.registration_open && act.length < s.total_inventory },
     registrations: R.map(adminRow), audit: auditRows.rows };
@@ -270,8 +284,8 @@ async function adminCancel(id, reason, actor) {
     const { s, remaining } = await lockSettings(c);
     const r = await getRow(c, id);
     if (r.reservation_status !== 'active') throw Object.assign(new Error('This reservation is already canceled.'), { status: 409 });
-    const row = (await c.query(`UPDATE dena_registrations SET reservation_status='canceled', canceled_at=now(), cancel_reason=$2,
-      ornament_selected=false, ornament_status='none', updated_at=now() WHERE id=$1 RETURNING *`, [r.id, V.clean(reason, 300) || null])).rows[0];
+    const row = (await c.query(`UPDATE dena_registrations SET reservation_status='canceled', canceled_at=now(), cancel_reason=$2, canceled_by=$3,
+      ornament_selected=false, ornament_status='none', updated_at=now() WHERE id=$1 RETURNING *`, [r.id, V.clean(reason, 300) || null, actor])).rows[0];
     await audit(c, actor, 'cancel', r.id, remaining, remaining + 1, `${r.confirmation}${reason ? ': ' + V.clean(reason, 300) : ''}`);
     await applyFlags(c, s, remaining + 1);
     await resetOrnamentFlag(c);
@@ -302,11 +316,11 @@ async function adminReplace(id, f, actor) {
       if (dup) throw Object.assign(new Error(`Another active reservation (#${dup.id}) already uses this email or phone number.`), { status: 409 });
       let conf;
       do { conf = newConfirmation(); } while ((await c.query('SELECT 1 FROM dena_registrations WHERE confirmation = $1', [conf])).rowCount);
-      await c.query(`UPDATE dena_registrations SET reservation_status='canceled', canceled_at=now(), cancel_reason=$2, notes=$3,
+      await c.query(`UPDATE dena_registrations SET reservation_status='canceled', canceled_at=now(), cancel_reason=$2, notes=$3, canceled_by=$4,
         ornament_selected=false, ornament_status='none', updated_at=now() WHERE id=$1`,
-        [r.id, `TEST — tree moved to #new ${conf}`, 'TEST' + (r.notes ? ' — ' + r.notes : '')]);
+        [r.id, `TEST — tree moved to #new ${conf}`, 'TEST' + (r.notes ? ' — ' + r.notes : ''), actor]);
       const row = (await c.query(`INSERT INTO dena_registrations (confirmation, first_name, last_name, email, email_norm, phone, phone_norm, zip, method,
-        fulfillment_status, email_status, update_sent_at, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pickup','awaiting_pickup','not sent (added by admin)',now(),$9) RETURNING *`,
+        fulfillment_status, email_status, update_sent_at, notes, no_email) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pickup','awaiting_pickup','not sent (added by admin)',now(),$9,TRUE) RETURNING *`,
         [conf, v.firstName, v.lastName, v.email, v.emailNorm, v.phone, v.phoneNorm, v.zip, `Added by admin; took the tree from #${r.id} (${r.confirmation})`])).rows[0];
       await c.query(`UPDATE dena_registrations SET cancel_reason=$2 WHERE id=$1`, [r.id, `TEST — tree moved to #${row.id} (${row.confirmation})`]);
       await audit(c, actor, 'replace', row.id, null, null, `#${r.id} ${r.confirmation} marked TEST; tree moved to #${row.id} ${row.confirmation} (no emails sent)`);
@@ -316,6 +330,15 @@ async function adminReplace(id, f, actor) {
     if (e.code === '23505') throw Object.assign(new Error('Another active reservation already uses this email or phone number.'), { status: 409 });
     throw e;
   }
+}
+
+async function adminNoEmail(id, on, actor) {
+  return tx(async c => {
+    const r = await getRow(c, id);
+    const row = (await c.query('UPDATE dena_registrations SET no_email=$2, updated_at=now() WHERE id=$1 RETURNING *', [r.id, !!on])).rows[0];
+    await audit(c, actor, on ? 'no_email_on' : 'no_email_off', r.id, null, null, `${r.confirmation}: ${on ? 'never email' : 'emails allowed'}`);
+    return { ok: true, registration: adminRow(row) };
+  });
 }
 
 /* Permanently delete one registration (e.g. a test entry). Type the confirmation # to confirm. */
@@ -335,7 +358,7 @@ async function adminDelete(id, confirmText, actor) {
 /* Email every active reservation "we will contact you when your tree is available for pickup" (delivery: "...to schedule delivery").
    Skips people already emailed unless resend is true. */
 async function adminSendUpdate(resend, actor) {
-  const rows = (await query(`SELECT * FROM dena_registrations WHERE reservation_status = 'active' ${resend ? '' : 'AND update_sent_at IS NULL'} ORDER BY id`)).rows;
+  const rows = (await query(`SELECT * FROM dena_registrations WHERE reservation_status = 'active' AND NOT no_email ${resend ? '' : 'AND update_sent_at IS NULL'} ORDER BY id`)).rows;
   let sent = 0, failed = 0, lastError = null;
   for (let i = 0; i < rows.length; i += 100) {
     const chunk = rows.slice(i, i + 100);
@@ -354,7 +377,7 @@ async function adminSendReady(ids, actor) {
   const list = (Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
   if (!list.length) throw Object.assign(new Error('Select at least one person.'), { status: 422 });
   const rows = (await query('SELECT * FROM dena_registrations WHERE id = ANY($1::int[]) ORDER BY id', [list])).rows;
-  const ok = rows.filter(r => r.reservation_status === 'active' && r.method === 'pickup');
+  const ok = rows.filter(r => r.reservation_status === 'active' && r.method === 'pickup' && !r.no_email);
   const skipped = rows.length - ok.length;
   let sent = 0, failed = 0, error = null;
   for (let i = 0; i < ok.length; i += 100) {
@@ -376,7 +399,7 @@ async function adminRestore(id, actor) {
       const r = await getRow(c, id);
       if (r.reservation_status === 'active') throw Object.assign(new Error('This reservation is already active.'), { status: 409 });
       if (remaining <= 0) throw Object.assign(new Error('No trees are available to restore this reservation. Increase the inventory first.'), { status: 409 });
-      const row = (await c.query(`UPDATE dena_registrations SET reservation_status='active', canceled_at=NULL, cancel_reason=NULL, updated_at=now() WHERE id=$1 RETURNING *`, [r.id])).rows[0];
+      const row = (await c.query(`UPDATE dena_registrations SET reservation_status='active', canceled_at=NULL, cancel_reason=NULL, canceled_by=NULL, updated_at=now() WHERE id=$1 RETURNING *`, [r.id])).rows[0];
       await audit(c, actor, 'restore', r.id, remaining, remaining - 1, r.confirmation);
       return { row, notices: await applyFlags(c, s, remaining - 1) };
     });
@@ -463,8 +486,9 @@ async function adminOrnamentUpdate(id, status, personalization, actor) {
 async function adminResend(id, actor) {
   const r = (await query('SELECT * FROM dena_registrations WHERE id=$1', [+id])).rows[0];
   if (!r) throw Object.assign(new Error('Registration not found.'), { status: 404 });
+  if (r.no_email) throw Object.assign(new Error('This customer is set to never receive emails. Turn that off in their details first.'), { status: 409 });
   const res = await mail.send(r.email, mail.customerConfirmation(r));
-  await query('UPDATE dena_registrations SET email_status=$2 WHERE id=$1', [r.id, res.status]);
+  await query('UPDATE dena_registrations SET email_status=$2, email_error=$3 WHERE id=$1', [r.id, res.status, res.status === 'sent' ? null : (res.error || null)]);
   await query('INSERT INTO dena_audit (actor, action, registration_id, details) VALUES ($1,$2,$3,$4)', [actor, 'resend_email', r.id, `${r.confirmation}: ${res.status}`]);
   return { ok: res.status === 'sent', emailStatus: res.status };
 }
@@ -558,10 +582,10 @@ async function exportCsv(type) {
       ['Last Name', r => r.last_name], ['Email', r => r.email], ['Phone', r => r.phone], ['ZIP', r => r.zip], ['Pickup/Delivery', r => r.method === 'delivery' ? 'Delivery' : 'Pickup'],
       ['Delivery Address', r => r.method === 'delivery' ? mail.fullAddress(r) : ''], ['Tree Stand ($10)', r => r.needs_stand ? 'Yes' : ''], ['Reservation Status', statusLabel], ['Fulfillment Status', r => FULFILL_LABEL[r.fulfillment_status]],
       ['Delivery Scheduled For', r => r.delivery_scheduled_for], ['Contacted', r => la(r.contacted_at)], ['Ornament Recipient', r => r.ornament_selected ? 'Yes' : ''],
-      ['Ornament Status', r => r.ornament_selected ? r.ornament_status : ''], ['Confirmation Email', r => r.email_status], ['Canceled', r => la(r.canceled_at)], ['Cancel Reason', r => r.cancel_reason], ['Internal Notes', r => r.notes]];
+      ['Ornament Status', r => r.ornament_selected ? r.ornament_status : ''], ['Confirmation Email', r => r.no_email ? 'never email' : r.email_status], ['Email Error', r => r.email_error], ['Canceled', r => la(r.canceled_at)], ['Canceled By', r => r.canceled_by], ['Cancel Reason', r => r.cancel_reason], ['Internal Notes', r => r.notes]];
   }
   return '﻿' + [cols.map(c => csvCell(c[0])).join(','), ...rows.map(r => cols.map(c => csvCell(c[1](r))).join(','))].join('\r\n') + '\r\n';
 }
 
-module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminDelete, adminSendUpdate, adminSendReady, adminRestore, adminSetInventory,
+module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminNoEmail, adminDelete, adminSendUpdate, adminSendReady, adminRestore, adminSetInventory,
   adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, driverToken, driverOk, driverData, driverDelivered, driverCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };

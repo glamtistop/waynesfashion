@@ -112,4 +112,20 @@ function checkRadius(geo) {
   return { miles: Math.round(miles * 100) / 100, inside: miles <= EVENT.deliveryRadiusMiles };
 }
 
-module.exports = { clean, normEmail, normPhone, fmtPhone, normAddress, validateRegistration, milesBetween, geocode, checkRadius };
+/* Can this email address receive mail? Looks up the domain's mail servers (MX, then A records).
+   Returns false only when the domain definitely can't receive mail; DNS trouble never blocks a registration. */
+async function emailDomainOk(email, resolver) {
+  const domain = String(email || '').split('@')[1];
+  if (!domain) return false;
+  const dns = resolver || require('dns').promises;
+  const withTimeout = p => Promise.race([p, new Promise((_, j) => setTimeout(() => j(Object.assign(new Error('timeout'), { code: 'ETIMEOUT' })), 3000))]);
+  const dead = e => e && (e.code === 'ENOTFOUND' || e.code === 'ENODATA' || e.code === 'NXDOMAIN');
+  try {
+    const mx = await withTimeout(dns.resolveMx(domain));
+    if (mx.length && mx.every(m => !m.exchange || m.exchange === '.')) return false; // "null MX": domain says it takes no mail
+    if (mx.length) return true;
+  } catch (e) { if (!dead(e)) return true; }
+  try { const a = await withTimeout(dns.resolve4(domain)); return a.length > 0; }
+  catch (e) { return !dead(e); }
+}
+module.exports = { emailDomainOk, clean, normEmail, normPhone, fmtPhone, normAddress, validateRegistration, milesBetween, geocode, checkRadius };

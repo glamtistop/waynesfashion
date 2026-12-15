@@ -66,6 +66,9 @@ th.selc,td.selc{width:40px;text-align:center}
 .selc input{width:22px;height:22px;accent-color:#0f4d2a;cursor:pointer}
 tr.sel td{background:#eef8f1}
 .stand{display:inline-block;color:#8a1c1c;background:#fde8e8;border-radius:999px;padding:1px 8px;font-size:.78rem;font-weight:800}
+.efail{display:inline-block;margin-top:4px;font-size:.75rem;font-weight:700;color:#8a1c1c;background:#fde8e8;border-radius:999px;padding:1px 8px}
+.nomail{display:inline-block;margin-top:4px;font-size:.75rem;font-weight:700;color:#555;background:#eee;border-radius:999px;padding:1px 8px}
+.stat.tap{cursor:pointer;text-decoration:underline dotted}
 .rdy{display:inline-block;margin-top:4px;font-size:.75rem;font-weight:700;color:#0f4d2a;background:#e3f3e8;border-radius:999px;padding:1px 8px}
 .pk.on{background:#e3f3e8;border-color:#0f4d2a;color:#0f4d2a}
 .tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
@@ -182,6 +185,7 @@ details summary{cursor:pointer;font-weight:700}
         <select id="fRes" aria-label="Reservation status"><option value="active">Active (Reserved)</option><option value="canceled">Canceled</option><option value="">All</option></select>
         <select id="fFul" aria-label="Fulfillment"><option value="">All fulfillment</option><option value="awaiting_pickup">Awaiting Pickup</option><option value="delivery_requested">Delivery Requested</option><option value="delivery_scheduled">Delivery Scheduled</option><option value="picked_up">Picked Up</option><option value="delivered">Delivered</option></select>
         <select id="fOrn" aria-label="Ornament"><option value="">Ornament: any</option><option value="yes">Ornament recipients</option><option value="no">Not selected</option></select>
+        <select id="fEm" aria-label="Email"><option value="">Email: any</option><option value="failed">⚠ Confirmation email failed</option><option value="never">📵 Never email</option></select>
       </div>
       <div class="selbar" id="selBar">
         <span id="selCount">Tick the box next to names to select them</span>
