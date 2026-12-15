@@ -23,7 +23,7 @@
     const list = [
       { path: '/', h1: s.name + ' — ' + s.slogan, kind: 'home',
         title: "Wayne's Fashion | Altadena Clothing, Screen Printing, Hats & Christmas Trees",
-        desc: "Wayne's Fashion, 2308 N Lincoln Ave, Altadena — men's & women's clothing, sportswear, hats, socks, accessories, music USB drives & speakers, custom screen printing, UV & 3D printing and Christmas trees. Since 1978." },
+        desc: "Wayne's Fashion, 2308 N Lincoln Ave, Altadena — Levi's, Pro Club, sweat suits, graphic tees, dresses, purses, perfume & cologne, hats, music USB drives, screen printing, UV & 3D printing and Christmas trees. Since 1978." },
       { path: '/shop/', h1: 'Everything We Offer', kind: 'shop',
         title: "Shop All Departments | Clothing, Custom Printing & More in Altadena | Wayne's Fashion",
         desc: "Every department at Wayne's Fashion in Altadena: clothing, sportswear, hats, socks, accessories, music and speakers, screen printing, UV and 3D printing, and seasonal Christmas trees. Inquire or request a quote." }
@@ -68,6 +68,7 @@
       address: { '@type': 'PostalAddress', streetAddress: m[1] || s.address, addressLocality: m[2] || 'Altadena', addressRegion: m[3] || 'CA', postalCode: m[4] || '91001', addressCountry: 'US' },
       geo: { '@type': 'GeoCoordinates', latitude: 34.185433, longitude: -118.159631 },
       areaServed: ['Altadena', 'Pasadena', 'Los Angeles'].map(n => ({ '@type': 'City', name: n })),
+      openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], opens: '10:30', closes: '17:00', validFrom: '2026-12-26' }],
       paymentAccepted: D.payments.map(p => p.name).join(', '),
       hasOfferCatalog: { '@type': 'OfferCatalog', name: 'Departments', itemListElement: shopCats(D).map(c => ({ '@type': 'OfferCatalog', name: c.title, url: DOMAIN + pathOf(c) })) }
     };

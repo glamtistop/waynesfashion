@@ -8,9 +8,9 @@
     "phone": "626-360-9820",
     "email": "orders@waynesfashion.com",
     "website": "waynesfashion.com",
-    "hours": "Mon–Sat 10am–7pm • Sun 11am–5pm",
+    "hours": "Mon–Sat 10:30am–5pm • Closed Sunday (hours after Dec 26)",
     "logo": "/images/logo/waynes-fashion-logo-600.webp",
-    "heroText": "Clothing, sportswear, hats, socks, accessories, music and speakers, custom screen printing, UV & 3D printing, and Christmas trees every December — serving Altadena since 1978.",
+    "heroText": "Levi's, Pro Club, sweat suits, graphic tees, dresses, purses, perfume & cologne, hats, music and speakers, custom screen printing, UV & 3D printing, and Christmas trees every December — serving Altadena since 1978. Store under construction: every item can still be requested.",
     "announcement": "🎄 Fresh Christmas trees are here! Order online for local pickup or delivery.",
     "orderEndpoint": "",
     "adminPassword": "wayne1978",
@@ -26,10 +26,10 @@
       "color": "#283593",
       "mode": "in-store",
       "showInNav": false,
-      "subtitle": "Tees • Hoodies • Sweats • Jeans • Shorts • Everyday Essentials",
-      "description": "Everyday men's clothing in Altadena — T-shirts, hoodies, sweatshirts, joggers, jeans, shorts and basics in regular and big sizes. Stop by the store or ask us to find a specific item.",
-      "seoTitle": "Men's Clothing Store in Altadena & Pasadena | Tees, Hoodies, Jeans | Wayne's Fashion",
-      "seoDescription": "Men's clothing at Wayne's Fashion, 2308 N Lincoln Ave, Altadena: T-shirts, heavyweight tees, hoodies, sweatshirts, joggers, jeans, shorts and everyday basics. Ask about sizes or special orders.",
+      "subtitle": "Levi's • Pro Club • Sweat Suits • Graphic Tees • Sweaters • Casual Wear",
+      "description": "Men's clothing in Altadena — Levi's jeans, Pro Club tees, sweat suits, graphic tees, sweaters, hoodies, joggers, shorts and everyday casual wear. The store is under construction, but every item can be requested.",
+      "seoTitle": "Men's Clothing in Altadena | Levi's, Pro Club, Sweat Suits & Graphic Tees | Wayne's Fashion",
+      "seoDescription": "Men's clothing at Wayne's Fashion, Altadena: Levi's jeans, Pro Club heavyweight tees, sweat suits, graphic tees, sweaters, hoodies and casual wear. Request any item, size or color.",
       "keywords": {
         "primary": "men's clothing Altadena",
         "secondary": [
@@ -39,7 +39,16 @@
           "men's hoodies and sweatshirts",
           "men's casual clothing",
           "affordable men's clothing near me",
-          "men's streetwear store"
+          "men's streetwear store",
+          "Levi's jeans Altadena",
+          "Levi's near me",
+          "Pro Club shirts near me",
+          "Pro Club heavyweight T-shirt",
+          "Pro Club Pasadena",
+          "sweat suits near me",
+          "men's sweat suits",
+          "graphic tees near me",
+          "men's sweaters"
         ]
       },
       "blocks": [
@@ -50,15 +59,20 @@
         {
           "h": "What you can find",
           "items": [
-            "T-shirts — plain crew neck tees, heavyweight tees and graphic tees",
-            "Polo shirts and casual button-up shirts",
+            "Levi's jeans",
+            "Pro Club tees — heavyweight and comfort crew neck tees",
+            "Graphic tees",
+            "Sweat suits — matching hoodie or crewneck and sweatpants",
+            "Sweaters",
             "Hoodies and sweatshirts — pullover and zip-up",
-            "Joggers and sweatpants",
-            "Jeans and casual pants",
-            "Shorts — casual, athletic and sweat shorts",
-            "Streetwear and athletic-style pieces",
-            "Everyday essentials — undershirts, socks and underwear (see Socks & Underwear)"
+            "Joggers, sweatpants and shorts",
+            "Polo shirts and casual button-ups",
+            "Everyday casual wear and essentials — undershirts, socks and underwear (see Socks & Underwear)"
           ]
+        },
+        {
+          "h": "Brands: Levi's and Pro Club",
+          "p": "Levi's jeans are a denim staple — tell us your waist, inseam and the fit you like and we'll check or request it. Pro Club is known for heavyweight and comfort-weight crew neck tees in plain colors, plus fleece; they run roomy, so many customers size by length. Ask for the color and size you want, including bigger sizes."
         },
         {
           "h": "Fits, sizes and materials",
@@ -74,6 +88,10 @@
         }
       ],
       "faq": [
+        {
+          "q": "Do you carry Levi's and Pro Club?",
+          "a": "Yes. Tell us the style, size and color you want — if it's not on hand, Wayne will do his best to get it."
+        },
         {
           "q": "Do you carry big and tall men's sizes?",
           "a": "We carry a range of sizes and can often order larger sizes. Send an inquiry with your size and the item you want."
@@ -103,10 +121,10 @@
       "color": "#c2185b",
       "mode": "in-store",
       "showInNav": false,
-      "subtitle": "Tees • Tops • Hoodies • Leggings • Joggers • Everyday Basics",
-      "description": "Casual women's clothing in Altadena — T-shirts, tops, hoodies, sweatshirts, leggings, joggers, shorts and everyday basics. Visit the store or send an inquiry for a specific size or style.",
-      "seoTitle": "Women's Clothing Store in Altadena & Pasadena | Casual Tops, Hoodies, Leggings | Wayne's Fashion",
-      "seoDescription": "Women's casual clothing at Wayne's Fashion in Altadena: tees, tops, hoodies, sweatshirts, leggings, joggers, shorts and basics. In-store shopping, special orders and custom printing.",
+      "subtitle": "Dresses • Sweat Suits • Graphic Tees • Sweaters • Casual Wear",
+      "description": "Women's clothing in Altadena — dresses, sweat suits, graphic tees, sweaters, tops, hoodies, leggings and everyday casual wear. The store is under construction, but every item can be requested.",
+      "seoTitle": "Women's Clothing in Altadena | Dresses, Sweat Suits, Graphic Tees & Sweaters | Wayne's Fashion",
+      "seoDescription": "Women's clothing at Wayne's Fashion, Altadena: dresses, sweat suits, graphic tees, sweaters, tops, hoodies, leggings and casual wear. Request any style, size or color.",
       "keywords": {
         "primary": "women's clothing Altadena",
         "secondary": [
@@ -115,7 +133,13 @@
           "women's sportswear Pasadena",
           "affordable women's fashion",
           "women's hoodies and sweatshirts",
-          "leggings near me"
+          "leggings near me",
+          "women's dresses Altadena",
+          "dresses near me",
+          "women's sweat suits",
+          "women's graphic tees",
+          "women's sweaters near me",
+          "women's casual wear Pasadena"
         ]
       },
       "blocks": [
@@ -126,14 +150,14 @@
         {
           "h": "What you can find",
           "items": [
-            "Women's T-shirts — fitted, relaxed and graphic tees",
+            "Dresses — casual and everyday styles",
+            "Sweat suits — matching sets",
+            "Graphic tees and women's T-shirts",
+            "Sweaters",
             "Casual tops",
-            "Hoodies and sweatshirts — pullovers, zip-ups and crewnecks",
-            "Leggings and athletic wear",
-            "Joggers and sweatpants",
-            "Shorts",
-            "Everyday basics",
-            "Fashion and clothing accessories (see Accessories and Hats & Beanies)"
+            "Hoodies and sweatshirts",
+            "Leggings, athletic wear, joggers and shorts",
+            "Purses, perfume and accessories (see Purses, Perfume & Cologne)"
           ]
         },
         {
@@ -160,9 +184,9 @@
         }
       ],
       "related": [
+        "purses-fragrances",
         "mens-clothing",
         "sportswear",
-        "accessories",
         "socks-underwear",
         "screen-printing"
       ],
@@ -382,13 +406,82 @@
       "products": []
     },
     {
+      "id": "purses-fragrances",
+      "title": "Purses, Perfume & Cologne",
+      "icon": "👜",
+      "color": "#ad1457",
+      "mode": "in-store",
+      "showInNav": false,
+      "subtitle": "Purses & Handbags • Women's Perfume • Men's Cologne • Gift Ideas",
+      "description": "Purses, perfume and cologne in Altadena — handbags and everyday purses, women's perfume and men's cologne for gifts or for yourself. The store is under construction, but every item can be requested.",
+      "seoTitle": "Purses, Perfume & Cologne in Altadena & Pasadena | Gifts | Wayne's Fashion",
+      "seoDescription": "Shop purses, handbags, women's perfume and men's cologne at Wayne's Fashion, 2308 N Lincoln Ave, Altadena. Great gifts. Request any scent or style and Wayne will do his best to get it.",
+      "keywords": {
+        "primary": "perfume Altadena",
+        "secondary": [
+          "perfume store near me",
+          "cologne near me",
+          "men's cologne Pasadena",
+          "women's perfume near me",
+          "purses near me",
+          "handbags Altadena",
+          "fragrance gifts",
+          "perfume gift sets"
+        ]
+      },
+      "blocks": [
+        {
+          "h": "Purses, perfume and cologne at Wayne's",
+          "p": "Looking for a gift, or something for yourself? Wayne's Fashion carries purses and fragrances alongside clothing, so you can put a whole look — or a whole gift — together in one stop."
+        },
+        {
+          "h": "What you can find",
+          "items": [
+            "Purses and handbags — everyday, shoulder and crossbody styles",
+            "Women's perfume",
+            "Men's cologne",
+            "Fragrance gifts for birthdays, holidays and Valentine's Day"
+          ]
+        },
+        {
+          "h": "Choosing a fragrance",
+          "p": "Fragrances are labeled by strength. Eau de parfum has a higher concentration of fragrance oils and usually lasts longer; eau de toilette is lighter and often good for daytime. If you're buying a gift, tell us the scent they wear now or the kind of scent they like — fresh, sweet, woody or spicy — and we'll help."
+        },
+        {
+          "h": "Can't find a scent or style?",
+          "p": "Tell us the exact perfume, cologne or purse you're looking for, including the brand and size, and Wayne will do his best to get it for you."
+        },
+        {
+          "h": "How to buy",
+          "p": "Purses, perfume and cologne are sold in-store. Use Inquire About Availability to ask about a scent, brand or style."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Can you order a specific perfume or cologne?",
+          "a": "Yes — send the name, brand and size and Wayne will do his best to get it."
+        },
+        {
+          "q": "Do you have gift ideas?",
+          "a": "Perfume, cologne and purses make easy gifts. Tell us who it's for and your budget."
+        }
+      ],
+      "related": [
+        "womens-clothing",
+        "mens-clothing",
+        "accessories",
+        "hats-beanies"
+      ],
+      "products": []
+    },
+    {
       "id": "accessories",
       "title": "Accessories",
       "icon": "🔌",
       "color": "#43a047",
       "mode": "in-store",
       "showInNav": false,
-      "subtitle": "Phone Chargers • Cables • Adapters • Power Banks • Clothing Accessories",
+      "subtitle": "Phone Chargers • Cables • Adapters • Power Banks • Purses & Fragrances",
       "description": "Accessories at Wayne's Fashion in Altadena — phone chargers, charging cables, wall and car adapters, power banks, plus clothing and personal accessories. Ask about the exact connector or item you need.",
       "seoTitle": "Phone Chargers, Cables, Power Banks & Accessories in Altadena | Wayne's Fashion",
       "seoDescription": "Accessories at Wayne's Fashion, 2308 N Lincoln Ave, Altadena: phone chargers, USB-C and Lightning cables, wall and car adapters, power banks and clothing accessories. Ask what's in stock.",
@@ -419,8 +512,8 @@
           ]
         },
         {
-          "h": "Clothing and personal accessories",
-          "p": "We also carry apparel and personal accessories that change with the season, including hats, caps and beanies (see Hats & Beanies). Selection varies — ask us what's in the store today."
+          "h": "Purses, perfume and cologne",
+          "p": "Purses, women's perfume and men's cologne have their own page — see Purses, Perfume & Cologne. Hats, caps and beanies are on Hats & Beanies."
         },
         {
           "h": "Buying the right cable or charger",
@@ -442,10 +535,10 @@
         }
       ],
       "related": [
+        "purses-fragrances",
         "music-usb-speakers",
         "hats-beanies",
-        "mens-clothing",
-        "womens-clothing"
+        "mens-clothing"
       ],
       "products": []
     },
@@ -456,10 +549,10 @@
       "color": "#f9a825",
       "mode": "in-store",
       "showInNav": false,
-      "subtitle": "Music USB Drives • Bluetooth Speakers • USB Speakers • Audio Accessories",
-      "description": "Music USB drives and speakers in Altadena — USB drives for car stereos and USB-compatible speakers, portable Bluetooth and rechargeable speakers, and audio accessories. Ask what's available today.",
+      "subtitle": "Oldies • New Hits • Mixes Made to Request • Bluetooth & USB Speakers",
+      "description": "Music USB drives and speakers in Altadena — mixed music on USB from oldies to today's hits, made to your request, plus Bluetooth and rechargeable speakers for the car, home and cookouts.",
       "seoTitle": "Music USB Drives & Bluetooth Speakers in Altadena & Pasadena | Wayne's Fashion",
-      "seoDescription": "Music USB drives and speakers at Wayne's Fashion in Altadena: USB drives for car stereos and speakers, portable Bluetooth speakers, rechargeable and USB speakers and audio accessories.",
+      "seoDescription": "Music USB drives at Wayne's Fashion, Altadena: mixed music from oldies to new hits, or any request, for car stereos and speakers. Plus Bluetooth, rechargeable and USB speakers.",
       "keywords": {
         "primary": "music USB drives near me",
         "secondary": [
@@ -469,13 +562,18 @@
           "portable speakers near me",
           "music stores Altadena",
           "music accessories Pasadena",
-          "USB speaker"
+          "USB speaker",
+          "oldies music USB",
+          "oldies mix USB for car",
+          "music mix USB drive",
+          "new hits USB drive",
+          "custom music USB"
         ]
       },
       "blocks": [
         {
-          "h": "Music on a USB drive",
-          "p": "Plug-and-play music for the car, the shop or the cookout. Music USB drives work with many car stereos and speakers that have a USB port. Collections change, so ask what's available now — tell us the kind of music you like and we'll show you what we have."
+          "h": "Music on a USB drive — oldies, new hits, any request",
+          "p": "Plug-and-play music for the car, the shop or the cookout. We carry mixed music on USB drives — from oldies to today's new hits — and take requests: tell us the artists, era or mood you want and we'll put it together. Music USB drives work with many car stereos and speakers that have a USB port."
         },
         {
           "h": "Before you buy: check your player",
@@ -512,7 +610,7 @@
         },
         {
           "q": "What music is available?",
-          "a": "Collections change. Ask us what is in the store today."
+          "a": "Mixes of oldies and new hits — and any request. Tell us the artists, songs or style you want."
         }
       ],
       "related": [
@@ -1049,7 +1147,7 @@
     "title": "Request an Item or Quote",
     "intro": "Can't find it? Tell us what you're looking for — the item, brand, size, color or quantity — and Wayne will do his best to get it for you. For screen printing and custom UV/3D prints, attach your design for a free quote.",
     "shopTitle": "Everything We Offer",
-    "shopIntro": "Wayne's Fashion is a one-stop shop: clothing and essentials in the store, custom printing made to order, prints you can buy online, and Christmas trees in December. Don't see it? Ask Wayne — tell us the item, size and color and he'll do his best to get it for you.",
-    "askLine": "Don't see it? Ask Wayne — tell us the item, size and color and he'll do his best to get it for you."
+    "shopIntro": "Wayne's Fashion is a one-stop shop: Levi's, Pro Club, sweat suits, graphic tees, dresses, purses, perfume and cologne, music, custom printing made to order, prints you can buy online, and Christmas trees in December. Our store is under construction, but every item can still be requested — tell us the item, brand, size and color and Wayne will do his best to get it for you.",
+    "askLine": "Our store is under construction, but every item can still be requested — tell us the item, brand, size and color and Wayne will do his best to get it for you."
   }
 }
