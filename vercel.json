@@ -21,6 +21,46 @@
       "source": "/Trees/",
       "destination": "/trees",
       "permanent": false
+    },
+    {
+      "source": "/mens-apparel",
+      "destination": "/mens-clothing/",
+      "permanent": true
+    },
+    {
+      "source": "/mens-apparel/",
+      "destination": "/mens-clothing/",
+      "permanent": true
+    },
+    {
+      "source": "/womens-apparel",
+      "destination": "/womens-clothing/",
+      "permanent": true
+    },
+    {
+      "source": "/womens-apparel/",
+      "destination": "/womens-clothing/",
+      "permanent": true
+    },
+    {
+      "source": "/casual-clothing",
+      "destination": "/shop/",
+      "permanent": true
+    },
+    {
+      "source": "/casual-clothing/",
+      "destination": "/shop/",
+      "permanent": true
+    },
+    {
+      "source": "/music",
+      "destination": "/music-usb-speakers/",
+      "permanent": true
+    },
+    {
+      "source": "/music/",
+      "destination": "/music-usb-speakers/",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -31,6 +71,10 @@
     {
       "source": "/admin/trees",
       "destination": "/admin/trees/index.html"
+    },
+    {
+      "source": "/admin/inquiries",
+      "destination": "/admin/inquiries/index.html"
     }
   ],
   "headers": [
@@ -106,11 +150,47 @@
           "value": "nosniff"
         }
       ]
+    },
+    {
+      "source": "/admin/inquiries(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/images/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
     }
   ],
   "functions": {
     "api/pq/catalog.js": {
       "includeFiles": "pq-catalog.json"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/inquiries/retry",
+      "schedule": "17 15 * * *"
+    }
+  ]
 }

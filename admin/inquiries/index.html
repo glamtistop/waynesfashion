@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Customer Inquiries — Admin | Wayne's Fashion</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:800;font-display:swap;src:url(/fonts/inter-latin-800-normal.woff2) format('woff2')}
+:root{--red:#b71c1c;--gold:#d4a017;--bg:#f5f3ef;--line:#e2dccf;--muted:#666;--err:#b3261e;--ok:#1b7a3d}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:#1d1d1d}
+a{color:var(--red)}button,input,select,textarea{font:inherit}
+.top{background:#111;color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--gold)}
+.top h1{margin:0;font-size:1.15rem}.top .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wrap{max-width:1300px;margin:0 auto;padding:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #bbb;background:#fff;color:#1d1d1d;border-radius:10px;padding:8px 13px;min-height:40px;cursor:pointer;text-decoration:none;font-weight:600}
+.btn.p{background:var(--red);border-color:var(--red);color:#fff}.btn.sm{min-height:32px;padding:4px 10px;font-size:.88rem}
+.top .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.5);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;text-align:left}
+.stat .n{font-size:1.9rem;font-weight:800;line-height:1.1}.stat .l{color:var(--muted);font-size:.85rem;font-weight:600}
+.stat.hl{border:2px solid var(--gold);background:#fffaf0}.stat.warn{border:2px solid var(--err)}.stat.warn .n{color:var(--err)}
+.alert{background:#fdecea;border:1px solid var(--err);color:#7a1610;border-radius:12px;padding:10px 14px;margin:0 0 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.filters{display:flex;gap:8px;flex-wrap:wrap}.filters input{flex:1 1 220px}
+.filters input,.filters select,textarea,select{border:1px solid #bbb;border-radius:10px;padding:8px 10px;min-height:40px;background:#fff}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.8rem;color:var(--muted);text-transform:uppercase}
+tr.row{cursor:pointer}tr.row:hover{background:#faf7f0}tr.unread td{font-weight:800}tr.unread td:first-child{box-shadow:inset 4px 0 0 var(--red)}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:.78rem;font-weight:700;background:#eee;white-space:nowrap}
+.pill.new{background:#fde2e2;color:#8a1111}.pill.in_progress{background:#fff1c7;color:#6b4c00}.pill.responded{background:#dff3e5;color:#11552a}.pill.closed{background:#e8e8e8;color:#444}
+.pill.sent{background:#dff3e5;color:#11552a}.pill.failed,.pill.not_configured{background:#fde2e2;color:#8a1111}.pill.pending{background:#fff1c7}
+.scroll{overflow-x:auto}
+.detail dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}.detail dt{color:var(--muted);font-weight:600}.detail dd{margin:0;white-space:pre-wrap;word-break:break-word}
+.files img{max-width:180px;max-height:180px;border:1px solid var(--line);border-radius:8px;display:block}
+.files{display:flex;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin:0 0 12px}.tabs button{border:1px solid #bbb;background:#fff;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer}.tabs button.on{background:#111;color:#fff;border-color:#111}
+.msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d1d1d;color:#fff;padding:10px 16px;border-radius:10px;z-index:99;max-width:92vw}
+.msg.e{background:var(--err)}
+.login{max-width:380px;margin:60px auto}.login input{width:100%;margin:4px 0 12px;border:1px solid #bbb;border-radius:10px;padding:10px}
+.err{color:var(--err);font-weight:600}
+@media(max-width:700px){.hide-sm{display:none}.detail dl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="loginView" hidden><div class="card login"><h2>Wayne's Fashion — Inquiries</h2>
+  <form id="loginForm"><label for="lname">Your name</label><input id="lname" autocomplete="username">
+  <label for="lpw">Password</label><input type="password" id="lpw" autocomplete="current-password" required>
+  <button class="btn p" style="width:100%">Sign in</button><p class="err" id="loginErr"></p>
+  <p style="font-size:.85rem;color:#666">Same password as the Christmas in DENA dashboard.</p></form></div></div>
+<div id="appView" hidden>
+  <header class="top"><h1>📬 Customer Inquiries</h1><div class="acts"><span id="who"></span>
+    <a class="btn sm" href="/admin/">Site editor</a><a class="btn sm" href="/admin/trees/">🎄 DENA registrations</a>
+    <a class="btn sm" href="/api/inquiries/admin?export=csv">⬇ CSV</a><button class="btn sm" id="logout">Sign out</button></div></header>
+  <div class="wrap">
+    <div id="failAlert"></div>
+    <div class="stats" id="stats"></div>
+    <div class="tabs"><button data-tab="inbox" class="on">Inquiries</button><button data-tab="emails">Email notification history</button></div>
+    <div id="inbox">
+      <div class="card filters">
+        <input id="q" type="search" placeholder="Search name, email, phone, item, reference #">
+        <select id="fStatus"><option value="">All open & closed</option><option value="new">New</option><option value="in_progress">In progress</option><option value="responded">Responded</option><option value="closed">Closed</option><option value="spam">Spam</option></select>
+        <select id="fKind"><option value="">All types</option><option value="availability">Availability</option><option value="special-order">Special orders</option><option value="quote">Custom quotes</option><option value="general">Messages</option></select>
+        <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="fUnread" style="min-height:auto"> Unread only</label>
+      </div>
+      <div id="detail"></div>
+      <div class="card scroll"><table><thead><tr><th>Received</th><th>Ref #</th><th>Type</th><th>Customer</th><th>Item / department</th><th class="hide-sm">Status</th><th class="hide-sm">Email alert</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" hidden>No inquiries match.</p></div>
+    </div>
+    <div id="emails" hidden><div class="card scroll"><table><thead><tr><th>When</th><th>Ref #</th><th>To</th><th>Type</th><th>Subject</th><th>Result</th></tr></thead><tbody id="erows"></tbody></table></div></div>
+  </div>
+</div>
+<div class="msg" id="msg" role="status" aria-live="polite" hidden></div>
+<script src="/admin/inquiries/admin.js" defer></script>
+</body>
+</html>

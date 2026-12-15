@@ -141,6 +141,8 @@ function adminOrnamentsFull(list) {
     text: subject + '\n\n' + list.map(r => `${r.confirmation}: ${r.first_name} ${r.last_name} — ${r.phone} — ${r.email}`).join('\n') };
 }
 
+/* msg: {subject, html, text, from?, replyTo?, attachments?: [{filename, content(base64)}]}
+   -> {status: 'sent'|'failed'|'not_configured'|'no_recipient', error?} */
 async function send(to, msg) {
   const c = config();
   const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
@@ -151,11 +153,12 @@ async function send(to, msg) {
     const r = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
       method: 'POST', signal: ctl.signal,
       headers: { Authorization: 'Bearer ' + c.resendKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: c.emailFrom, to: recipients, reply_to: c.replyTo, subject: msg.subject, html: msg.html, text: msg.text })
+      body: JSON.stringify({ from: msg.from || c.emailFrom, to: recipients, reply_to: msg.replyTo || c.replyTo, subject: msg.subject, html: msg.html, text: msg.text,
+        ...(msg.attachments && msg.attachments.length ? { attachments: msg.attachments } : {}) })
     });
-    if (!r.ok) { console.error('[dena] email failed', r.status, (await r.text()).slice(0, 300)); return { status: 'failed' }; }
+    if (!r.ok) { const t = (await r.text()).slice(0, 300); console.error('[email] failed', r.status, t); return { status: 'failed', error: `HTTP ${r.status}: ${t}`.slice(0, 300) }; }
     return { status: 'sent' };
-  } catch (e) { console.error('[dena] email error', e.message); return { status: 'failed' }; }
+  } catch (e) { console.error('[email] error', e.message); return { status: 'failed', error: (e.name === 'AbortError' ? 'timeout' : e.message).slice(0, 300) }; }
   finally { clearTimeout(t); }
 }
 const sendAdmin = msg => send(config().adminNotify, msg);
