@@ -59,7 +59,9 @@ function route() {
   document.querySelectorAll('#nav a').forEach(x => { const on = x.getAttribute('href') === key; x.classList.toggle('active', on); on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'); });
   if (seg.toLowerCase() === 'trees') { location.replace('/trees' + location.search + location.hash); return; }
   if (seg === 'admin' && (parts[1] || '').toLowerCase() === 'trees') { location.replace('/admin/trees/'); return; }
-  const fixed = { '': home, shop, 'christmas-trees': trees, 'request-an-item': inquiry, cart: cartPage, checkout, contact,
+  const fixed = { '': home, shop, 'christmas-trees': trees,
+    /* Custom UV & 3D Prints mirrors Print Queen 3D's live collections (pq.js) */
+    'custom-uv-3d-prints': () => (window.WF_PQ ? window.WF_PQ.store(app, D) : category('custom-uv-3d-prints')), 'request-an-item': inquiry, cart: cartPage, checkout, contact,
     'privacy-policy': () => policy('Privacy Policy', D.policies.privacy), 'refund-policy': () => policy('Refund Policy', D.policies.refund),
     order: () => orderDone(new URLSearchParams(location.search).get('id')), admin };
   if (fixed[seg]) fixed[seg](); else if (D.categories.some(c => c.id === seg)) category(seg); else notFound();
@@ -128,8 +130,8 @@ function shop() {
     ${c.subtitle ? `<p class="shop-sub">${esc(c.subtitle)}</p>` : ''}
     ${c.description ? `<p class="note">${esc(c.description)}</p>` : ''}
     ${isQuote(c) ? `<p class="shop-tag">📸 Send a photo for a free quote</p>` : ''}
-    <div class="shop-btns">${c.products.length ? `<a class="btn small gold" href="/${c.id}/">Shop ${esc(c.title)}</a>` : ''}
-    <a class="btn small ${c.products.length ? 'ghost' : ''}" href="#request" data-req="${esc(c.title)}">${isQuote(c) ? 'Get a Quote' : 'Request This'}</a></div>
+    <div class="shop-btns">${c.products.length || c.pqStore ? `<a class="btn small gold" href="/${c.id}/">Shop ${esc(c.title)}</a>` : ''}
+    ${c.pqStore ? `<a class="btn small ghost" href="/${c.id}/">Get a Quote</a>` : `<a class="btn small ${c.products.length ? 'ghost' : ''}" href="#request" data-req="${esc(c.title)}">${isQuote(c) ? 'Get a Quote' : 'Request This'}</a>`}</div>
   </article>`).join('')}</div>
   ${shopCats().filter(c => c.products.length).map(c => `<h2>${esc(c.title)}</h2>${productGrid(c)}`).join('')}
   <section id="request" class="req-wrap">${requestForm()}</section>`;
@@ -305,7 +307,10 @@ function treeOrder() {
     <div class="summary"><div class="total" id="treeTotal"></div><button class="btn" type="submit" style="width:100%;margin-top:8px">Add Tree & Continue to Checkout →</button></div>
   </form>
   <p class="xm-contact"><a href="/christmas-trees/prices/">See the full price list</a></p>
-  </section></div>`;
+  </section>
+  ${xmDivider}
+  <section class="xm-sec" id="pqXmas"></section></div>`;
+  if (window.WF_PQ) window.WF_PQ.christmas($('#pqXmas')); // Print Queen 3D Christmas Collection
   const f = $('#treeForm');
   const drawHeights = () => {
     const name = T.types[+f.type.value].name, cur = f.height?.value;

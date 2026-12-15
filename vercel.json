@@ -97,6 +97,20 @@
           "value": "public, max-age=604800"
         }
       ]
+    },
+    {
+      "source": "/api/pq/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
     }
-  ]
+  ],
+  "functions": {
+    "api/pq/catalog.js": {
+      "includeFiles": "pq-catalog.json"
+    }
+  }
 }
