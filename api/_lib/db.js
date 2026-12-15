@@ -160,6 +160,15 @@ CREATE TABLE IF NOT EXISTS dena_rate_limits (
   hits INT NOT NULL DEFAULT 0,
   PRIMARY KEY (key, window_start)
 );
+
+-- One-time update (Dec 15, 2026): raise the tree total to 60. Runs once; after that the total is only changed from the admin page.
+ALTER TABLE dena_settings ADD COLUMN IF NOT EXISTS inventory_60_applied BOOLEAN NOT NULL DEFAULT FALSE;
+WITH up AS (
+  UPDATE dena_settings SET total_inventory = GREATEST(total_inventory, 60), inventory_60_applied = TRUE,
+    full_notified = CASE WHEN total_inventory < 60 THEN FALSE ELSE full_notified END,
+    low_stock_notified = CASE WHEN total_inventory < 60 THEN FALSE ELSE low_stock_notified END, updated_at = now()
+  WHERE id = 1 AND NOT inventory_60_applied RETURNING total_inventory)
+INSERT INTO dena_audit (actor, action, details) SELECT 'system', 'inventory', 'Total trees set to ' || total_inventory || ' (site update)' FROM up;
 `;
 
 async function db() {

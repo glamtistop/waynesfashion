@@ -13,7 +13,7 @@ const EVENT = {
   siteUrl: 'https://waynesfashion.com',
   registrationUrl: 'https://waynesfashion.com/trees',
   directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('2308 N Lincoln Ave, Altadena, CA 91001'),
-  initialInventory: 40,
+  initialInventory: 60,
   ornamentLimit: 10,
   lowStockThreshold: 5
 };
