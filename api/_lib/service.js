@@ -451,6 +451,49 @@ async function adminPurge(confirmText, opts, actor) {
   });
 }
 
+/* ---------------- Delivery driver page (private link, read-only + "Delivered") ---------------- */
+async function driverToken(regenerate) {
+  const cur = (await query('SELECT driver_token FROM dena_settings WHERE id = 1')).rows[0];
+  if (cur && cur.driver_token && !regenerate) return cur.driver_token;
+  const t = crypto.randomBytes(18).toString('base64url');
+  await query('UPDATE dena_settings SET driver_token = $1, updated_at = now() WHERE id = 1', [t]);
+  return t;
+}
+async function driverOk(token) {
+  const t = String(token || '');
+  if (t.length < 16) return false;
+  const cur = (await query('SELECT driver_token FROM dena_settings WHERE id = 1')).rows[0];
+  if (!cur || !cur.driver_token) return false;
+  const a = crypto.createHash('sha256').update(t).digest(), b = crypto.createHash('sha256').update(cur.driver_token).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+async function driverData() {
+  const [regs, settings] = await Promise.all([query(`SELECT * FROM dena_registrations WHERE reservation_status = 'active' ORDER BY id`), query('SELECT * FROM dena_settings WHERE id = 1')]);
+  const s = settings.rows[0], act = regs.rows;
+  return {
+    stats: { totalInventory: s.total_inventory, confirmed: act.length, remaining: s.total_inventory - act.length,
+      completedPickups: act.filter(r => r.fulfillment_status === 'picked_up').length,
+      deliveryRequests: act.filter(r => r.method === 'delivery').length,
+      completedDeliveries: act.filter(r => r.fulfillment_status === 'delivered').length,
+      readyEmailsSent: act.filter(r => r.ready_sent_at).length },
+    registrations: act.map(r => ({ id: r.id, confirmation: r.confirmation, name: `${r.first_name} ${r.last_name}`, phone: r.phone, zip: r.zip, method: r.method,
+      address: r.method === 'delivery' ? mail.fullAddress(r) : '', mapsLink: r.method === 'delivery' ? mail.mapsLink(r) : '',
+      distance: r.distance_miles, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], scheduledFor: r.delivery_scheduled_for,
+      readySentAt: r.ready_sent_at, fulfilledAt: r.fulfilled_at })),
+    messages: { everyone: mail.PICKUP_CONTACT }
+  };
+}
+async function driverDelivered(id, undo) {
+  const r = (await query('SELECT method, delivery_scheduled_for FROM dena_registrations WHERE id = $1', [+id])).rows[0];
+  if (!r) throw Object.assign(new Error('Registration not found.'), { status: 404 });
+  if (r.method !== 'delivery') throw Object.assign(new Error('This is a pickup reservation.'), { status: 422 });
+  return adminSetFulfillment(id, undo ? (r.delivery_scheduled_for ? 'delivery_scheduled' : 'delivery_requested') : 'delivered', 'Delivery driver');
+}
+async function driverCsv() {
+  const R = (await query(`SELECT first_name, last_name, phone, zip FROM dena_registrations WHERE reservation_status = 'active' ORDER BY id`)).rows;
+  return [['Full Name', 'Phone', 'ZIP'], ...R.map(r => [`${r.first_name} ${r.last_name}`, r.phone, r.zip])].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
 /* ---------------- CSV exports ---------------- */
 const csvCell = v => { let s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const la = d => d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }) : '';
@@ -482,4 +525,4 @@ async function exportCsv(type) {
 }
 
 module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminDelete, adminSendUpdate, adminSendReady, adminRestore, adminSetInventory,
-  adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };
+  adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, driverToken, driverOk, driverData, driverDelivered, driverCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };

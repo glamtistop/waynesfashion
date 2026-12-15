@@ -159,6 +159,13 @@ details summary{cursor:pointer;font-weight:700}
       </div>
     </div>
 
+    <div class="card" id="drvCard">
+      <h2>🚚 Delivery driver page</h2>
+      <p class="muted" style="margin:0 0 8px">Send this private link to your driver. It shows the totals, the delivery list (name, address, phone) with a <b>Mark delivered</b> button, customer search, the registration spreadsheet (name, phone, ZIP), the flyer and QR. The driver can’t edit anything else.</p>
+      <input type="text" id="drvLink" readonly style="width:100%;margin:0 0 8px" aria-label="Driver link">
+      <div class="row"><button class="btn p" type="button" id="drvCopy">🔗 Copy link</button><button class="btn" type="button" id="drvShare">📤 Send link</button><a class="btn" id="drvOpen" target="_blank" rel="noopener">Open page</a><button class="btn sm r" type="button" id="drvNew">Make a new link (old one stops working)</button></div>
+    </div>
+
     <div class="card" id="updCard">
       <h2>📣 Email everyone who reserved a tree</h2>
       <p class="muted" style="margin:0 0 8px">Sends: <b>“We will contact you when your tree is available for pickup. Please wait to hear from us before coming to pick it up.”</b> with their confirmation # and pickup details. Delivery reservations get “Our team will contact you to set up your delivery date and time.” New registrations already get this message in their confirmation email.</p>

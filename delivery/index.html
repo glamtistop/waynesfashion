@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas in DENA — Deliveries</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:800;font-display:swap;src:url(/fonts/inter-latin-800-normal.woff2) format("woff2")}
+:root{--red:#9b0f12;--green:#0f4d2a;--gold:#d4a017;--bg:#f6f2ea;--line:#e2dccf;--muted:#666;--err:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:#1d1d1d}
+a{color:var(--green)}
+.top{background:linear-gradient(135deg,#6d0709,var(--red) 55%,var(--green));color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--gold);position:sticky;top:0;z-index:5}
+.top h1{margin:0;font-size:1.1rem}
+.top .upd{font-size:.8rem;opacity:.9}
+.wrap{max-width:900px;margin:0 auto;padding:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #bbb;background:#fff;color:#1d1d1d;border-radius:10px;padding:9px 14px;min-height:44px;cursor:pointer;text-decoration:none;font-weight:700;font-size:.95rem}
+.btn.p{background:var(--green);border-color:var(--green);color:#fff}
+.btn.sm{min-height:34px;padding:5px 10px;font-size:.85rem}
+.btn[disabled]{opacity:.5}
+.top .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.6);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:0 0 12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat .n{font-size:1.6rem;font-weight:800;line-height:1.1}
+.stat .l{color:var(--muted);font-size:.8rem;font-weight:700}
+.stat.hl{border:2px solid var(--gold);background:#fffaf0}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}
+.card h2{margin:0 0 8px;font-size:1.05rem}
+.dl{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff}
+.dl.done{background:#eef8f1;border-color:#9fd3b0}
+.dl .nm{font-weight:800;font-size:1.05rem}
+.dl .ad{margin:4px 0}
+.dl .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:.78rem;font-weight:800}
+.p-req{background:#fff1dc;color:#8a4b00}.p-sch{background:#fff8c9;color:#6b5600}.p-done{background:#d9f2e1;color:#0f5a2a}.p-pick{background:#eef3ff;color:#1d3f91}
+.rdy{display:inline-block;font-size:.75rem;font-weight:800;color:#0f4d2a;background:#e3f3e8;border-radius:999px;padding:1px 8px}
+input[type=search]{width:100%;font:inherit;font-size:1.05rem;min-height:46px;border:2px solid var(--green);border-radius:12px;padding:8px 12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tabs button{border:1px solid #bbb;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer}
+.tabs button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.cl{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eee;padding:8px 2px;flex-wrap:wrap}
+.muted{color:var(--muted)}
+.msgbox{background:#fffaf0;border-left:4px solid var(--red);padding:10px 12px;font-weight:700;color:var(--red);margin:0 0 8px}
+.msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#0f4d2a;color:#fff;padding:12px 16px;border-radius:10px;z-index:9;max-width:92vw;font-weight:700}
+.msg.e{background:var(--err)}
+.err{background:#fdecea;color:#7a1a14;border:1px solid #f0b6ae;border-radius:12px;padding:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>🚚 Christmas in DENA — Deliveries</h1><div class="upd" id="upd">Loading…</div></div>
+  <button class="btn" id="refresh" type="button">↻ Refresh</button>
+</header>
+<main class="wrap">
+  <div id="bad" class="err" hidden></div>
+  <div id="app" hidden>
+    <div class="stats" id="stats"></div>
+
+    <div class="card">
+      <h2>🚚 Delivery orders <span class="muted" id="dCount"></span></h2>
+      <div class="tabs" id="dTabs"><button type="button" data-t="todo" class="on">To deliver</button><button type="button" data-t="done">Delivered</button><button type="button" data-t="all">All</button></div>
+      <div id="deliveries"></div>
+    </div>
+
+    <div class="card">
+      <h2>🔍 Find a customer</h2>
+      <input type="search" id="q" placeholder="Type a name, phone or ZIP…" autocomplete="off" aria-label="Find a customer">
+      <div class="tabs" id="cTabs"><button type="button" data-t="all" class="on">Everyone</button><button type="button" data-t="ready">✉ Got “tree is ready” email</button></div>
+      <div id="customers"></div>
+    </div>
+
+    <div class="card">
+      <h2>📣 Email everyone who reserved a tree receives</h2>
+      <div class="msgbox" id="everyoneMsg"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" id="pvUpdate" target="_blank" rel="noopener">View that email</a><a class="btn sm" id="pvReady" target="_blank" rel="noopener">View the “tree is ready” email</a></div>
+    </div>
+
+    <div class="card">
+      <h2>📄 Records &amp; sharing</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn p" id="csv">⬇ Download registrations (name, phone, ZIP)</a>
+        <button class="btn" id="share" type="button">📤 Share registration link</button>
+        <a class="btn" href="/images/dena/christmas-in-dena-flyer.pdf" download>Flyer (PDF)</a>
+        <a class="btn" href="/images/dena/qr/waynesfashion-trees-qr.png" download>QR code (PNG)</a>
+      </div>
+      <p class="muted" style="font-size:.85rem;margin:8px 0 0">Registration link: <b>waynesfashion.com/trees</b></p>
+    </div>
+  </div>
+</main>
+<div class="msg" id="msg" role="status" aria-live="polite" hidden></div>
+<script src="/delivery/driver.js" defer></script>
+</body>
+</html>

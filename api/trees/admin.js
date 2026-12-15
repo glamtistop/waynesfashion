@@ -58,6 +58,7 @@ module.exports = async (req, res) => {
       case 'ornament_select': out = await S.adminOrnamentSelect(id, !!b.selected, actor); break;
       case 'ornament_update': out = await S.adminOrnamentUpdate(id, b.status, b.personalization, actor); break;
       case 'resend': out = await S.adminResend(id, actor); break;
+      case 'driver_link': out = { ok: true, token: await S.driverToken(!!b.regenerate) }; break;
       case 'send_ready': out = await S.adminSendReady(b.ids, actor); break;
       case 'send_update': out = await S.adminSendUpdate(!!b.resend, actor); break;
       case 'delete': out = await S.adminDelete(id, b.confirm, actor); break;
