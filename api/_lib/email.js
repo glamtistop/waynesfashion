@@ -37,6 +37,7 @@ ${inner}
 
 const row = (k, v) => `<tr><td style="padding:7px 10px;color:#666;font-size:14px;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:7px 10px;font-size:15px;font-weight:bold;">${v}</td></tr>`;
 
+const STAND_LINE = 'Tree stand requested: $10, paid upon delivery.';
 const PICKUP_CONTACT = 'We will contact you when your tree is available for pickup. Please wait to hear from us before coming to pick it up.';
 
 /* Update sent to everyone with a reservation (admin button): we'll contact you when your tree is ready */
@@ -57,7 +58,7 @@ function reservationUpdate(r) {
     ${row('Name', esc(r.first_name + ' ' + r.last_name))}
     ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
     ${row('Method', esc(methodLabel(r.method)))}
-    ${pickup ? row('Pickup location', esc(EVENT.pickupAddress)) + row('Pickup dates', esc(EVENT.pickupDates)) + row('Pickup hours', esc(EVENT.pickupHours)) : row('Delivery address', esc(fullAddress(r)))}
+    ${pickup ? row('Pickup location', esc(EVENT.pickupAddress)) + row('Pickup dates', esc(EVENT.pickupDates)) + row('Pickup hours', esc(EVENT.pickupHours)) : row('Delivery address', esc(fullAddress(r))) + (r.needs_stand ? row('Tree stand', 'Yes — $10, paid upon delivery') : '')}
   </table>
 </td></tr>
 <tr><td style="padding:10px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
@@ -65,7 +66,7 @@ function reservationUpdate(r) {
   You received this email because you reserved a tree at waynesfashion.com/trees.
 </td></tr>`, { preheader: msg });
   const text = [`Hi ${r.first_name}, thank you for registering for Christmas in DENA!`, '', msg, '', `Confirmation #: ${r.confirmation}`, `Method: ${methodLabel(r.method)}`,
-    ...(pickup ? [`Pickup location: ${EVENT.pickupAddress}`, `Pickup dates: ${EVENT.pickupDates}`, `Pickup hours: ${EVENT.pickupHours}`] : [`Delivery address: ${fullAddress(r)}`]),
+    ...(pickup ? [`Pickup location: ${EVENT.pickupAddress}`, `Pickup dates: ${EVENT.pickupDates}`, `Pickup hours: ${EVENT.pickupHours}`] : [`Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [STAND_LINE] : [])]),
     '', `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
@@ -128,6 +129,7 @@ function customerConfirmation(r) {
           <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🚚 DELIVERY</div>
           Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.
           <div style="margin-top:8px;color:#555;font-size:14px;">Delivery address on file: ${esc(fullAddress(r))}</div>
+          ${r.needs_stand ? `<div style="margin-top:8px;font-weight:bold;color:${RED};">🎄 ${esc(STAND_LINE)}</div>` : ''}
         </div></td></tr>`;
   const html = shell(`
 <tr><td style="padding:22px 24px 6px;" align="center">
@@ -157,7 +159,7 @@ ${details}
     `Name: ${r.first_name} ${r.last_name}`, `Confirmation #: ${r.confirmation}`, 'Status: Reserved', `Method: ${methodLabel(r.method)}`, '',
     ...(pickup
       ? [`PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, '', PICKUP_CONTACT, `Directions: ${EVENT.directionsUrl}`]
-      : ['Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.', `Delivery address: ${fullAddress(r)}`]),
+      : ['Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.', `Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [STAND_LINE] : [])]),
     '', 'Stands & water bowls are available on-site for purchase and installation, if needed.', '',
     `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'
   ].join('\n');
@@ -181,13 +183,14 @@ function regRows(r) {
     row('Method', r.method === 'delivery' ? '🚚 DELIVERY REQUESTED' : '🎄 Pickup') +
     (r.method === 'delivery' ? row('Delivery address', `<a href="${mapsLink(r)}">${esc(fullAddress(r))}</a>` +
       (r.distance_miles != null ? ` <span style="color:#666;font-weight:normal">(${r.distance_miles} mi)</span>` : '') +
-      (r.address_verified === false ? '<br><span style="color:#b00;">⚠ Address could not be verified automatically — confirm before delivering.</span>' : '')) : '');
+      (r.address_verified === false ? '<br><span style="color:#b00;">⚠ Address could not be verified automatically — confirm before delivering.</span>' : '')) +
+      row('Tree stand', r.needs_stand ? '<b style="color:#b00;">YES — bring a stand, collect $10</b>' : 'No') : '');
 }
 const regText = r => [`Confirmation #: ${r.confirmation}`, `Registration #: ${r.id}`, `Name: ${r.first_name} ${r.last_name}`, `Email: ${r.email}`, `Phone: ${r.phone}`, `ZIP: ${r.zip}`,
-  `Method: ${r.method === 'delivery' ? 'DELIVERY REQUESTED' : 'Pickup'}`, ...(r.method === 'delivery' ? [`Delivery address: ${fullAddress(r)}`, `Map: ${mapsLink(r)}`] : [])].join('\n');
+  `Method: ${r.method === 'delivery' ? 'DELIVERY REQUESTED' : 'Pickup'}`, ...(r.method === 'delivery' ? [`Delivery address: ${fullAddress(r)}`, `Map: ${mapsLink(r)}`, `Tree stand: ${r.needs_stand ? 'YES - bring a stand, collect $10' : 'No'}`] : [])].join('\n');
 
 function adminNewRegistration(r, remaining) {
-  const subject = `🎄 New tree reservation ${r.confirmation} — ${r.first_name} ${r.last_name} (${r.method === 'delivery' ? 'DELIVERY' : 'pickup'})`;
+  const subject = `🎄 New tree reservation ${r.confirmation} — ${r.first_name} ${r.last_name} (${r.method === 'delivery' ? (r.needs_stand ? 'DELIVERY + STAND $10' : 'DELIVERY') : 'pickup'})`;
   return { subject, html: adminCard('New Christmas tree reservation', GREEN, regRows(r), `Trees remaining: <b>${remaining}</b>`),
     text: `New Christmas tree reservation\n\n${regText(r)}\n\nTrees remaining: ${remaining}\nDashboard: ${EVENT.siteUrl}/admin/trees/` };
 }

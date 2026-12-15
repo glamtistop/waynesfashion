@@ -43,6 +43,7 @@
         <div class="nm">${esc(r.name)} <span class="pill ${done ? 'p-done' : r.status === 'delivery_scheduled' ? 'p-sch' : 'p-req'}">${esc(r.statusLabel)}</span></div>
         <div class="ad">📍 <a href="${esc(r.mapsLink)}" target="_blank" rel="noopener noreferrer">${esc(r.address)}</a>${r.distance != null ? ` <span class="muted">(${esc(r.distance)} mi)</span>` : ''}</div>
         <div>📞 <a href="${esc(tel(r.phone))}">${esc(r.phone)}</a> <span class="muted">· ${esc(r.confirmation)}</span></div>
+        ${r.needsStand ? `<div><span class="stand">🎄 Bring a tree stand — collect $10</span></div>` : ''}
         ${r.scheduledFor ? `<div class="muted">🕑 Scheduled: ${esc(r.scheduledFor)}</div>` : ''}
         ${done ? `<div class="muted">Delivered ${esc(fmt(r.fulfilledAt))}</div>` : ''}
         <div class="row">${done
