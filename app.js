@@ -34,7 +34,7 @@ async function init() {
 function chrome() {
   const s = D.site;
   $('#announce').textContent = s.announcement || '';
-  if (s.logo) { $('#logoImg').src = s.logo; $('#logoImg').alt = s.name; $('#logoImg').hidden = false; $('#logoText').hidden = true; }
+  if (s.logo) { if ($('#logoImg').getAttribute('src') !== s.logo && !s.logo.includes('/images/logo/waynes-fashion-logo')) { $('#logoImg').removeAttribute('srcset'); $('#logoImg').src = s.logo; } $('#logoImg').hidden = false; $('#logoText').hidden = true; }
   else { $('#logoImg').hidden = true; $('#logoText').hidden = false; }
   const navCats = D.categories.filter(c => c.showInNav);
   $('#nav').innerHTML = [
@@ -85,8 +85,8 @@ function home() {
   const s = D.site;
   app.innerHTML = `
   <section class="hero">
-    <span class="est">★ ${esc(s.est)} ★</span>
-    <h1 class="hero-title">${s.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.name)} — Altadena clothing store and custom screen printing" style="max-height:220px;margin:12px auto">` : `<span class="script">Wayne's</span> <span class="block">FASHION</span>`}</h1>
+    ${s.logo ? '' : `<span class="est">★ ${esc(s.est)} ★</span>`}
+    <h1 class="hero-title">${s.logo ? `<img class="hero-logo" src="${esc(s.logo)}" ${s.logo.includes('/images/logo/waynes-fashion-logo') ? 'srcset="/images/logo/waynes-fashion-logo-600.webp 600w, /images/logo/waynes-fashion-logo-1200.webp 1200w" sizes="(max-width:700px) 92vw, 640px"' : ''} alt="${esc(s.name)} — EST. 1978 — Altadena clothing store and custom screen printing">` : `<span class="script">Wayne's</span> <span class="block">FASHION</span>`}</h1>
     <div class="slogan">${esc(s.slogan)}</div>
     <p style="max-width:640px;margin:10px auto">${esc(s.heroText)}</p>
     <div class="tagline">${esc(s.tagline)}</div>
