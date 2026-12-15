@@ -111,6 +111,47 @@ CREATE TABLE IF NOT EXISTS wf_email_log (
   kind TEXT NOT NULL, recipients TEXT, subject TEXT, status TEXT NOT NULL, error TEXT, attempt INT
 );
 
+-- Swift Brew (coffee, latte & matcha events) — event inquiries hosted on waynesfashion.com/swift-brew
+CREATE TABLE IF NOT EXISTS sb_inquiries (
+  id SERIAL PRIMARY KEY,
+  ref TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','quote_sent','awaiting_confirmation','booked','completed','declined')),
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  name TEXT NOT NULL, organization TEXT, email TEXT NOT NULL, phone TEXT NOT NULL,
+  event_type TEXT NOT NULL, event_date DATE NOT NULL, alt_date DATE, start_time TEXT NOT NULL, end_time TEXT NOT NULL,
+  location TEXT NOT NULL, guests INT NOT NULL, beverages TEXT NOT NULL, budget TEXT, setting TEXT NOT NULL,
+  details TEXT, contact_method TEXT NOT NULL,
+  source_page TEXT, user_agent TEXT, ip_hash TEXT,
+  notify_status TEXT NOT NULL DEFAULT 'pending',
+  notify_attempts INT NOT NULL DEFAULT 0,
+  notify_next_at TIMESTAMPTZ,
+  notify_last_error TEXT,
+  customer_email_status TEXT NOT NULL DEFAULT 'pending',
+  admin_notes TEXT,
+  idempotency_key TEXT UNIQUE
+);
+CREATE INDEX IF NOT EXISTS sb_inquiries_created ON sb_inquiries (created_at DESC);
+CREATE TABLE IF NOT EXISTS sb_comms (
+  id SERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES sb_inquiries(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  author TEXT, method TEXT NOT NULL, note TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sb_email_log (
+  id SERIAL PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  inquiry_id INT REFERENCES sb_inquiries(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, recipients TEXT, subject TEXT, status TEXT NOT NULL, error TEXT, attempt INT
+);
+CREATE TABLE IF NOT EXISTS sb_settings (
+  id INT PRIMARY KEY CHECK (id = 1),
+  extra_notify TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO sb_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS dena_rate_limits (
   key TEXT NOT NULL,
   window_start TIMESTAMPTZ NOT NULL,

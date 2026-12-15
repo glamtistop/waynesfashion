@@ -74,3 +74,13 @@ New reservation emails (order information) also go to `printqueen3d@gmail.com` (
 Failed alerts are retried with back-off (on new submissions, when the dashboard loads, and by the daily cron); the dashboard shows a red banner with a **Retry** button. If the database is unreachable the browser falls back to FormSubmit so a request is never lost.
 
 Department content (descriptions, sections, FAQs, how-to-buy mode) is edited in `/admin/` → **Sections & Products** → **Page content**. `build.js` pre-renders every department with full text, BreadcrumbList / Service / CollectionPage / FAQPage structured data, and Product/Offer data for the Print Queen catalog (real prices only).
+
+---
+
+## ☕ Swift Brew (`/swift-brew`)
+
+Standalone landing + event inquiry page for Swift Brew (Nile Nelson, Altadena) hosted on the site: `swift-brew/index.html`, `swift-brew/swift-brew.js`, photos in `images/swift-brew/` (AVIF + WebP), fonts Playfair Display + DM Sans in `fonts/`. Linked from the main nav, mobile menu, footer and sitemap.
+
+* Form posts to `api/swift-brew/submit.js` → saved in Postgres table `sb_inquiries` (reference like `SB-261215-AB12C`), then emailed to **nelsonnile@gmail.com** (add more with `SWIFTBREW_NOTIFY_EMAIL`, comma-separated) with a confirmation to the customer. Sender: `SWIFTBREW_EMAIL_FROM` (default `Swift Brew <swiftbrew@mail.waynesfashion.com>`).
+* Failed emails are logged in `sb_email_log` and retried by the daily `/api/inquiries/retry` cron. Duplicate clicks/resends, honeypot, too-fast submits and per-connection rate limits are handled.
+* Tests: `tests/swiftbrew.test.js`.
