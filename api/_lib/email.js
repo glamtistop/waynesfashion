@@ -37,6 +37,39 @@ ${inner}
 
 const row = (k, v) => `<tr><td style="padding:7px 10px;color:#666;font-size:14px;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:7px 10px;font-size:15px;font-weight:bold;">${v}</td></tr>`;
 
+const PICKUP_CONTACT = 'We will contact you when your tree is available for pickup. Please wait to hear from us before coming to pick it up.';
+
+/* Update sent to everyone with a reservation (admin button): we'll contact you when your tree is ready */
+function reservationUpdate(r) {
+  const pickup = r.method === 'pickup';
+  const subject = pickup ? `We'll contact you when your Christmas tree is ready for pickup — ${r.confirmation}` : `We'll contact you to schedule your Christmas tree delivery — ${r.confirmation}`;
+  const msg = pickup ? PICKUP_CONTACT : 'Our team will contact you directly to set up your delivery date and time based on our drivers’ schedule.';
+  const html = shell(`
+<tr><td style="padding:22px 24px 6px;" align="center">
+  <div style="font-family:Georgia,'Times New Roman',serif;font-size:23px;font-weight:bold;color:${GREEN};line-height:1.25;">🎄 Your Christmas tree is reserved</div>
+  <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)}, thank you for registering for Christmas in DENA!</p>
+</td></tr>
+<tr><td style="padding:8px 24px;">
+  <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:16px;font-size:17px;line-height:1.5;font-weight:bold;color:${RED};">📣 ${esc(msg)}</div>
+</td></tr>
+<tr><td style="padding:8px 24px;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
+    ${row('Name', esc(r.first_name + ' ' + r.last_name))}
+    ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
+    ${row('Method', esc(methodLabel(r.method)))}
+    ${pickup ? row('Pickup location', esc(EVENT.pickupAddress)) + row('Pickup dates', esc(EVENT.pickupDates)) + row('Pickup hours', esc(EVENT.pickupHours)) : row('Delivery address', esc(fullAddress(r)))}
+  </table>
+</td></tr>
+<tr><td style="padding:10px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
+  Please keep your confirmation number. Questions? Call <a href="tel:6263609820" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
+  You received this email because you reserved a tree at waynesfashion.com/trees.
+</td></tr>`, { preheader: msg });
+  const text = [`Hi ${r.first_name}, thank you for registering for Christmas in DENA!`, '', msg, '', `Confirmation #: ${r.confirmation}`, `Method: ${methodLabel(r.method)}`,
+    ...(pickup ? [`Pickup location: ${EVENT.pickupAddress}`, `Pickup dates: ${EVENT.pickupDates}`, `Pickup hours: ${EVENT.pickupHours}`] : [`Delivery address: ${fullAddress(r)}`]),
+    '', `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
+  return { subject, html, text };
+}
+
 function customerConfirmation(r) {
   const pickup = r.method === 'pickup';
   const subject = `Your Christmas tree is reserved! Confirmation ${r.confirmation} — Christmas in DENA`;
@@ -49,6 +82,7 @@ function customerConfirmation(r) {
           <div style="font-size:16px;margin:4px 0 10px;">${esc(EVENT.pickupDates)}</div>
           <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🕙 PICKUP HOURS</div>
           <div style="font-size:16px;margin:4px 0 14px;">${esc(EVENT.pickupHours)}</div>
+          <div style="background:#fff;border-left:4px solid ${RED};padding:10px 12px;margin:0 0 14px;font-size:16px;font-weight:bold;color:${RED};">📣 ${esc(PICKUP_CONTACT)}</div>
           <a href="${EVENT.directionsUrl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;">Get Directions</a>
         </div></td></tr>`
     : `<tr><td style="padding:6px 24px 4px;">
@@ -84,7 +118,7 @@ ${details}
     'Thank you for registering for Christmas in DENA. We look forward to helping make your holiday season special!', '',
     `Name: ${r.first_name} ${r.last_name}`, `Confirmation #: ${r.confirmation}`, 'Status: Reserved', `Method: ${methodLabel(r.method)}`, '',
     ...(pickup
-      ? [`PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, `Directions: ${EVENT.directionsUrl}`]
+      ? [`PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, '', PICKUP_CONTACT, `Directions: ${EVENT.directionsUrl}`]
       : ['Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.', `Delivery address: ${fullAddress(r)}`]),
     '', 'Stands & water bowls are available on-site for purchase and installation, if needed.', '',
     `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'
@@ -170,7 +204,22 @@ async function send(to, msg) {
   finally { clearTimeout(t); }
 }
 const sendAdmin = msg => send(config().adminNotify, msg);
+/* many separate emails in one Resend call (max 100 each): [{to, msg}] -> {status, error?} */
+async function sendBatch(items) {
+  const c = config();
+  if (!items.length) return { status: 'sent' };
+  if (!c.resendKey) return { status: 'not_configured' };
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch((process.env.RESEND_API_URL || 'https://api.resend.com/emails') + '/batch', {
+      method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + c.resendKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(items.map(({ to, msg }) => ({ from: c.emailFrom, to: [to], reply_to: c.replyTo, subject: msg.subject, html: msg.html, text: msg.text })))
+    });
+    if (!r.ok) { const e = (await r.text()).slice(0, 300); console.error('[email] batch failed', r.status, e); return { status: 'failed', error: `HTTP ${r.status}: ${e}` }; }
+    return { status: 'sent' };
+  } catch (e) { return { status: 'failed', error: e.message }; } finally { clearTimeout(t); }
+}
 /* new reservations: admin alert list plus the order-information recipients (no duplicates) */
 const sendOrder = msg => { const c = config(), seen = new Set(); return send([...c.adminNotify, ...c.orderNotify].filter(e => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())), msg); };
 
-module.exports = { customerConfirmation, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, fullAddress, mapsLink };
+module.exports = { customerConfirmation, reservationUpdate, PICKUP_CONTACT, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, sendBatch, fullAddress, mapsLink };

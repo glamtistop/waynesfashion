@@ -78,6 +78,9 @@
     $('toggleOpen').className = 'btn ' + (st.registrationOpen ? 'r' : 'p');
     $('toggleBanner').textContent = st.bannerEnabled ? 'Hide homepage banner' : 'Show homepage banner';
     if (document.activeElement !== $('invTotal')) $('invTotal').value = s.totalInventory;
+    const nu = s.updateNotSent || 0;
+    $('updSend').textContent = nu ? `Send to ${nu} ${nu === 1 ? 'person' : 'people'} who haven't gotten it` : '✅ Everyone has been emailed';
+    $('updSend').disabled = !nu;
     renderRows();
     $('audit').innerHTML = data.audit.length ? data.audit.map(a => `<div><b>${esc(fmtDate(a.created_at))}</b> · ${esc(a.actor)} · ${esc(a.action.replace(/_/g, ' '))}${a.inventory_before != null ? ` · remaining ${esc(a.inventory_before)} → ${esc(a.inventory_after)}` : ''}${a.details ? ` · <span class="muted">${esc(a.details)}</span>` : ''}</div>`).join('') : '<p class="muted">No activity yet.</p>';
   }
@@ -163,6 +166,19 @@
     if (!confirm('This permanently deletes ALL registration data. Continue?')) return;
     act('purge', { confirm: $('purgeTxt').value, launchReset: $('purgeLaunch').checked }, 'Registration data deleted').then(() => { $('purgeTxt').value = ''; $('purgeLaunch').checked = false; }).catch(() => {});
   };
+  async function sendUpdate(resend) {
+    const n = resend ? data.stats.confirmed : data.stats.updateNotSent;
+    if (!n) return toast('Everyone has already been emailed.');
+    if (!confirm(`Email ${n} ${n === 1 ? 'person' : 'people'} now:\n“We will contact you when your tree is available for pickup.”\n\nSend?`)) return;
+    $('updSend').disabled = true; $('updSend').textContent = 'Sending…';
+    try {
+      const j = await api('send_update', { resend });
+      toast(j.failed ? `Sent ${j.sent}; ${j.failed} could not be sent${j.error ? ' — ' + j.error : ''}` : `✅ Email sent to ${j.sent} ${j.sent === 1 ? 'person' : 'people'}`, !!j.failed, !j.failed);
+    } catch (e) { toast(e.message, true); }
+    await load().catch(() => {});
+  }
+  $('updSend').onclick = () => sendUpdate(false);
+  $('updAll').onclick = () => sendUpdate(true);
   $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(LINK); toast('Copied ' + LINK); } catch { prompt('Copy this link:', LINK); } };
   $('shareLink').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Christmas in DENA — Free Christmas Trees', url: LINK }); } catch {} } else $('copyLink').click(); };
 

@@ -58,6 +58,7 @@ module.exports = async (req, res) => {
       case 'ornament_select': out = await S.adminOrnamentSelect(id, !!b.selected, actor); break;
       case 'ornament_update': out = await S.adminOrnamentUpdate(id, b.status, b.personalization, actor); break;
       case 'resend': out = await S.adminResend(id, actor); break;
+      case 'send_update': out = await S.adminSendUpdate(!!b.resend, actor); break;
       case 'delete': out = await S.adminDelete(id, b.confirm, actor); break;
       case 'purge': out = await S.adminPurge(b.confirm, { launchReset: !!b.launchReset }, actor); break;
       default: return json(res, 400, { error: 'Unknown action.' });
