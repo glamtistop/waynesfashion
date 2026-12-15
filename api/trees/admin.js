@@ -42,6 +42,7 @@ module.exports = async (req, res) => {
 
     const who = auth.session(req);
     if (!who) return json(res, 401, { error: 'Your session has ended. Please sign in again.' });
+    auth.issue(res, who.name, secureReq(req)); // keep the session fresh while it's being used
     const actor = who.name, id = b.id;
     let out;
     switch (a) {
@@ -57,6 +58,7 @@ module.exports = async (req, res) => {
       case 'ornament_select': out = await S.adminOrnamentSelect(id, !!b.selected, actor); break;
       case 'ornament_update': out = await S.adminOrnamentUpdate(id, b.status, b.personalization, actor); break;
       case 'resend': out = await S.adminResend(id, actor); break;
+      case 'delete': out = await S.adminDelete(id, b.confirm, actor); break;
       case 'purge': out = await S.adminPurge(b.confirm, { launchReset: !!b.launchReset }, actor); break;
       default: return json(res, 400, { error: 'Unknown action.' });
     }

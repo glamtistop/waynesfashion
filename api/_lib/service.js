@@ -231,17 +231,25 @@ async function adminUpdate(id, f, actor) {
 
 const VALID_FOR = { pickup: ['awaiting_pickup', 'picked_up'], delivery: ['delivery_requested', 'delivery_scheduled', 'delivered'] };
 async function adminSetFulfillment(id, status, actor, scheduledFor) {
-  return tx(async c => {
+  let before = null;
+  const out = await tx(async c => {
     const r = await getRow(c, id);
     if (r.reservation_status !== 'active') throw Object.assign(new Error('This reservation is canceled. Restore it first.'), { status: 409 });
     if (!VALID_FOR[r.method].includes(status)) throw Object.assign(new Error(`“${FULFILL_LABEL[status] || status}” does not apply to a ${r.method} reservation.`), { status: 422 });
     const sched = status === 'delivery_scheduled' ? (V.clean(scheduledFor, 120) || r.delivery_scheduled_for) : r.delivery_scheduled_for;
     if (status === 'delivery_scheduled' && !sched) throw Object.assign(new Error('Enter the delivery date and time to schedule it.'), { status: 422 });
+    before = r.fulfillment_status;
     const row = (await c.query(`UPDATE dena_registrations SET fulfillment_status=$2, delivery_scheduled_for=$3,
       fulfilled_at = CASE WHEN $2 IN ('picked_up','delivered') THEN now() ELSE NULL END, updated_at=now() WHERE id=$1 RETURNING *`, [r.id, status, sched])).rows[0];
     await audit(c, actor, 'status', r.id, null, null, `${r.confirmation}: ${FULFILL_LABEL[r.fulfillment_status]} → ${FULFILL_LABEL[status]}${status === 'delivery_scheduled' ? ' (' + sched + ')' : ''}`);
-    return { ok: true, registration: adminRow(row) };
+    return { ok: true, registration: adminRow(row), row };
   });
+  // Email the admins when a tree is checked off as picked up / delivered (never blocks the update)
+  let email = null;
+  if (['picked_up', 'delivered'].includes(status) && before !== status) {
+    email = (await mail.sendAdmin(mail.adminFulfilled(out.row, actor)).catch(() => ({ status: 'failed' }))).status;
+  }
+  return { ok: true, registration: out.registration, email };
 }
 
 async function adminContacted(id, contacted, actor) {
@@ -267,6 +275,20 @@ async function adminCancel(id, reason, actor) {
   });
   await mail.sendAdmin(mail.adminCanceled(out.row, actor, out.row.cancel_reason, out.remaining)).catch(() => {});
   return { ok: true, registration: adminRow(out.row), remaining: out.remaining };
+}
+
+/* Permanently delete one registration (e.g. a test entry). Type the confirmation # to confirm. */
+async function adminDelete(id, confirmText, actor) {
+  return tx(async c => {
+    const { s, remaining } = await lockSettings(c);
+    const r = await getRow(c, id);
+    if (String(confirmText || '').trim().toUpperCase() !== r.confirmation) throw Object.assign(new Error(`Type ${r.confirmation} to confirm.`), { status: 422 });
+    await c.query('DELETE FROM dena_registrations WHERE id = $1', [r.id]);
+    const after = r.reservation_status === 'active' ? remaining + 1 : remaining;
+    await audit(c, actor, 'delete', null, remaining, after, `Deleted ${r.confirmation} — ${r.first_name} ${r.last_name}`);
+    if (r.reservation_status === 'active') { await applyFlags(c, s, after); await resetOrnamentFlag(c); }
+    return { ok: true, deleted: r.confirmation, remaining: after };
+  });
 }
 
 async function adminRestore(id, actor) {
@@ -421,5 +443,5 @@ async function exportCsv(type) {
   return '﻿' + [cols.map(c => csvCell(c[0])).join(','), ...rows.map(r => cols.map(c => csvCell(c[1](r))).join(','))].join('\r\n') + '\r\n';
 }
 
-module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminRestore, adminSetInventory,
+module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminDelete, adminRestore, adminSetInventory,
   adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };
