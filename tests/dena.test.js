@@ -368,6 +368,28 @@ test('delivery driver link: read-only data, CSV, mark delivered; bad/old links r
   assert.equal((await post('/api/trees/driver', { k: tok, action: 'delivered', id: del.id, undo: true })).status, 403);
 });
 
+test('move a tree to a new customer: old marked TEST, new is last, no emails, inventory unchanged', async () => {
+  const L0 = (await admin('list')).body;
+  const old = L0.registrations.find(r => r.reservation_status === 'active' && !r.ornament_selected && r.method === 'pickup');
+  const remaining0 = L0.stats.remaining, before = sent.length, maxId = Math.max(...L0.registrations.map(r => r.id));
+  const other = L0.registrations.find(r => r.reservation_status === 'active' && r.id !== old.id);
+  const clash = await admin('replace', { id: old.id, fields: { firstName: 'X', lastName: 'Y', email: other.email, phone: '626 201 9999', zip: '91001' } });
+  assert.equal(clash.status, 409);
+  const r = await admin('replace', { id: old.id, fields: { firstName: 'Shawn', lastName: 'Johnson', email: 'shawn.j@example.com', phone: '626-201-5128', zip: '91001' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const n = r.body.registration;
+  assert.ok(n.id > maxId, 'newest registration number');
+  assert.equal(n.method, 'pickup'); assert.equal(n.fulfillment_status, 'awaiting_pickup'); assert.equal(n.phone, '(626) 201-5128');
+  assert.ok(n.update_sent_at, 'left out of the email-everyone update');
+  await new Promise(x => setTimeout(x, 300));
+  assert.equal(sent.length, before, 'no emails sent');
+  const L1 = (await admin('list')).body;
+  assert.equal(L1.stats.remaining, remaining0, 'same number of trees left');
+  const o = L1.registrations.find(x => x.id === old.id);
+  assert.equal(o.reservation_status, 'canceled'); assert.match(o.notes, /^TEST/); assert.match(o.cancel_reason, new RegExp('#' + n.id));
+  assert.equal((await admin('replace', { id: old.id, fields: { firstName: 'A', lastName: 'B', email: 'a@b.co', phone: '6262019998', zip: '91001' } })).status, 409, 'canceled entry has no tree');
+});
+
 test('delete one test registration frees its tree', async () => {
   const r = (await reg({ firstName: 'Nandi', lastName: 'Testcase' })).body.registration;
   const before = (await admin('list')).body;

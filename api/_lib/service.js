@@ -279,6 +279,43 @@ async function adminCancel(id, reason, actor) {
   return { ok: true, registration: adminRow(out.row), remaining: out.remaining };
 }
 
+/* Give a reservation's tree to a new customer: the old entry is canceled and marked TEST, and the new customer
+   is added as the newest registration (next #, signed up now). Sends no emails to anyone. */
+async function adminReplace(id, f, actor) {
+  const bad = m => Object.assign(new Error(m), { status: 422 });
+  const v = { firstName: V.clean(f.firstName, 80), lastName: V.clean(f.lastName, 80), email: String(V.clean(f.email, 160) || '').toLowerCase(),
+    phoneNorm: V.normPhone(f.phone || ''), zip: V.clean(f.zip, 5) };
+  if (!v.firstName || !v.lastName) throw bad('First and last name are required.');
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.email)) throw bad('Please enter a valid email.');
+  if (v.phoneNorm.length !== 10) throw bad('Please enter a valid 10-digit phone number.');
+  if (!/^\d{5}$/.test(v.zip || '')) throw bad('Please enter a valid 5-digit ZIP.');
+  v.emailNorm = V.normEmail(v.email); v.phone = V.fmtPhone(v.phoneNorm);
+  try {
+    return await tx(async c => {
+      await lockSettings(c);
+      const r = await getRow(c, id);
+      if (r.reservation_status !== 'active') throw Object.assign(new Error('This reservation is canceled — it has no tree to move.'), { status: 409 });
+      const dup = (await c.query(`SELECT id FROM dena_registrations WHERE reservation_status = 'active' AND id <> $3 AND (email_norm = $1 OR phone_norm = $2) LIMIT 1`,
+        [v.emailNorm, v.phoneNorm, r.id])).rows[0];
+      if (dup) throw Object.assign(new Error(`Another active reservation (#${dup.id}) already uses this email or phone number.`), { status: 409 });
+      let conf;
+      do { conf = newConfirmation(); } while ((await c.query('SELECT 1 FROM dena_registrations WHERE confirmation = $1', [conf])).rowCount);
+      await c.query(`UPDATE dena_registrations SET reservation_status='canceled', canceled_at=now(), cancel_reason=$2, notes=$3,
+        ornament_selected=false, ornament_status='none', updated_at=now() WHERE id=$1`,
+        [r.id, `TEST — tree moved to #new ${conf}`, 'TEST' + (r.notes ? ' — ' + r.notes : '')]);
+      const row = (await c.query(`INSERT INTO dena_registrations (confirmation, first_name, last_name, email, email_norm, phone, phone_norm, zip, method,
+        fulfillment_status, email_status, update_sent_at, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pickup','awaiting_pickup','not sent (added by admin)',now(),$9) RETURNING *`,
+        [conf, v.firstName, v.lastName, v.email, v.emailNorm, v.phone, v.phoneNorm, v.zip, `Added by admin; took the tree from #${r.id} (${r.confirmation})`])).rows[0];
+      await c.query(`UPDATE dena_registrations SET cancel_reason=$2 WHERE id=$1`, [r.id, `TEST — tree moved to #${row.id} (${row.confirmation})`]);
+      await audit(c, actor, 'replace', row.id, null, null, `#${r.id} ${r.confirmation} marked TEST; tree moved to #${row.id} ${row.confirmation} (no emails sent)`);
+      return { ok: true, registration: adminRow(row), oldId: r.id };
+    });
+  } catch (e) {
+    if (e.code === '23505') throw Object.assign(new Error('Another active reservation already uses this email or phone number.'), { status: 409 });
+    throw e;
+  }
+}
+
 /* Permanently delete one registration (e.g. a test entry). Type the confirmation # to confirm. */
 async function adminDelete(id, confirmText, actor) {
   return tx(async c => {
@@ -524,5 +561,5 @@ async function exportCsv(type) {
   return '﻿' + [cols.map(c => csvCell(c[0])).join(','), ...rows.map(r => cols.map(c => csvCell(c[1](r))).join(','))].join('\r\n') + '\r\n';
 }
 
-module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminDelete, adminSendUpdate, adminSendReady, adminRestore, adminSetInventory,
+module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminDelete, adminSendUpdate, adminSendReady, adminRestore, adminSetInventory,
   adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, driverToken, driverOk, driverData, driverDelivered, driverCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };
