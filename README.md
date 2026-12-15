@@ -55,3 +55,21 @@ TEST_DATABASE_ADMIN_URL=postgres://user@localhost:5432/postgres npm test
 ```
 Runs the real API against a throwaway Postgres database with mock email and geocoding servers (concurrency, 40-tree limit, duplicates, delivery radius, cancellations, ornament limit, exports, auth, launch reset).
 Local preview: `DATABASE_URL=… ADMIN_PASSWORD=… node scripts/dev-server.js 3000`.
+
+---
+
+## 📬 Customer inquiries (`/admin/inquiries/`)
+
+Every department page has **Inquire About Availability**, **Request a Quote** or **Request a Special Order**. Each inquiry is saved to Postgres first (reference # like `WF-261215-AB12C`, source page, all fields, uploaded artwork), then emailed.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `INQUIRY_NOTIFY_EMAIL` | `nelsonfashionfactory@gmail.com` (always included) | Store alert for every inquiry |
+| `QUOTE_NOTIFY_EMAIL` | `printqueen3d@gmail.com` | Also copied on screen printing / UV / 3D printing requests |
+| `INQUIRY_EMAIL_FROM` | `Wayne's Fashion <inquiries@mail.waynesfashion.com>` | Sender (domain must be verified in Resend) |
+| `CRON_SECRET` | — | Enables the daily `/api/inquiries/retry` cron that re-sends failed alerts |
+
+Christmas in DENA alerts always include `nelsonfashionfactory@gmail.com` and `Peace@mytriberise.com` on top of `ADMIN_NOTIFY_EMAIL`.
+Failed alerts are retried with back-off (on new submissions, when the dashboard loads, and by the daily cron); the dashboard shows a red banner with a **Retry** button. If the database is unreachable the browser falls back to FormSubmit so a request is never lost.
+
+Department content (descriptions, sections, FAQs, how-to-buy mode) is edited in `/admin/` → **Sections & Products** → **Page content**. `build.js` pre-renders every department with full text, BreadcrumbList / Service / CollectionPage / FAQPage structured data, and Product/Offer data for the Print Queen catalog (real prices only).

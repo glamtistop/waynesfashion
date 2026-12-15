@@ -26,7 +26,12 @@ function config() {
     resendKey: env('RESEND_API_KEY'),
     emailFrom: env('EMAIL_FROM', "Christmas in DENA <trees@mail.waynesfashion.com>"),
     replyTo: env('EMAIL_REPLY_TO', 'orders@waynesfashion.com'),
-    adminNotify: env('ADMIN_NOTIFY_EMAIL').split(/[,;]/).map(s => s.trim()).filter(Boolean),
+    adminNotify: withDefaults(env('ADMIN_NOTIFY_EMAIL'), env('DENA_NOTIFY_DEFAULTS') === '0' ? [] : DENA_NOTIFY),
+    /* website inquiries (availability, special orders, quotes, contact messages) */
+    inquiryNotify: withDefaults(env('INQUIRY_NOTIFY_EMAIL'), ['nelsonfashionfactory@gmail.com']),
+    quoteNotify: list(env('QUOTE_NOTIFY_EMAIL', 'printqueen3d@gmail.com')),
+    inquiryFrom: env('INQUIRY_EMAIL_FROM', "Wayne's Fashion <inquiries@mail.waynesfashion.com>"),
+    cronSecret: env('CRON_SECRET'),
     adminUsers: parseUsers(env('ADMIN_USERS'), env('ADMIN_PASSWORD')),
     sessionSecret: env('SESSION_SECRET'),
     turnstileSecret: env('TURNSTILE_SECRET_KEY'),
@@ -35,6 +40,16 @@ function config() {
     geocodeDisabled: env('GEOCODE_DISABLED') === '1' // tests only
   };
 }
+
+const list = v => String(v || '').split(/[,;]/).map(s => s.trim()).filter(Boolean);
+/* env list plus required recipients (case-insensitive de-dupe) */
+function withDefaults(v, req) {
+  const out = list(v);
+  for (const r of req) if (!out.some(x => x.toLowerCase() === r.toLowerCase())) out.push(r);
+  return out;
+}
+/* My TRIBE Rise "Christmas in DENA" alerts always go to both partners */
+const DENA_NOTIFY = ['nelsonfashionfactory@gmail.com', 'Peace@mytriberise.com'];
 
 /* Vercel's Neon / Postgres integrations name the variable differently depending on how they were connected
    (DATABASE_URL, POSTGRES_URL, or a custom prefix like STORAGE_DATABASE_URL). Accept any of them. */

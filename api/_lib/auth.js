@@ -34,10 +34,11 @@ function checkPassword(password, name) {
 
 function issue(res, name, secure) {
   const payload = b64(JSON.stringify({ n: name, e: Date.now() + TTL_MS }));
-  res.setHeader('Set-Cookie', `${COOKIE}=${payload}.${sign(payload)}; Path=/api/trees; HttpOnly; SameSite=Strict; Max-Age=${TTL_MS / 1000}${secure ? '; Secure' : ''}`);
+  res.setHeader('Set-Cookie', `${COOKIE}=${payload}.${sign(payload)}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${TTL_MS / 1000}${secure ? '; Secure' : ''}`);
 }
 function clear(res, secure) {
-  res.setHeader('Set-Cookie', `${COOKIE}=; Path=/api/trees; HttpOnly; SameSite=Strict; Max-Age=0${secure ? '; Secure' : ''}`);
+  // clear the shared /api cookie and any older /api/trees one
+  res.setHeader('Set-Cookie', ['/api', '/api/trees'].map(p => `${COOKIE}=; Path=${p}; HttpOnly; SameSite=Strict; Max-Age=0${secure ? '; Secure' : ''}`));
 }
 
 /* -> { name } or null */

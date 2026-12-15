@@ -77,6 +77,40 @@ CREATE TABLE IF NOT EXISTS dena_audit (
   details TEXT
 );
 
+-- Website inquiries: availability questions, special orders, custom quotes and contact messages
+CREATE TABLE IF NOT EXISTS wf_inquiries (
+  id SERIAL PRIMARY KEY,
+  ref TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  kind TEXT NOT NULL CHECK (kind IN ('availability','special-order','quote','general')),
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','in_progress','responded','closed','spam')),
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT,
+  category TEXT, item TEXT, brand TEXT, size_color TEXT, quantity INT, needed_by TEXT, budget TEXT,
+  message TEXT, customization TEXT, delivery_pref TEXT, reach_by TEXT, use_type TEXT,
+  source_page TEXT, source_title TEXT, user_agent TEXT, ip_hash TEXT,
+  notify_status TEXT NOT NULL DEFAULT 'pending',
+  notify_attempts INT NOT NULL DEFAULT 0,
+  notify_next_at TIMESTAMPTZ,
+  notify_last_error TEXT,
+  customer_email_status TEXT NOT NULL DEFAULT 'pending',
+  admin_notes TEXT,
+  idempotency_key TEXT UNIQUE
+);
+CREATE INDEX IF NOT EXISTS wf_inquiries_created ON wf_inquiries (created_at DESC);
+CREATE TABLE IF NOT EXISTS wf_inquiry_files (
+  id SERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES wf_inquiries(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL, mime TEXT NOT NULL, size INT NOT NULL, data BYTEA NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wf_email_log (
+  id SERIAL PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  inquiry_id INT REFERENCES wf_inquiries(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, recipients TEXT, subject TEXT, status TEXT NOT NULL, error TEXT, attempt INT
+);
+
 CREATE TABLE IF NOT EXISTS dena_rate_limits (
   key TEXT NOT NULL,
   window_start TIMESTAMPTZ NOT NULL,

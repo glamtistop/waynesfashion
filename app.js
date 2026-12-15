@@ -25,7 +25,7 @@ async function init() {
   window.addEventListener('popstate', route);
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="/"]');
-    if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download') || a.hasAttribute('data-full') || /^\/(trees|admin\/trees)(\/|$|\?|#)/i.test(a.getAttribute('href'))) return;
+    if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download') || a.hasAttribute('data-full') || /^\/(trees|admin\/(trees|inquiries))(\/|$|\?|#)/i.test(a.getAttribute('href'))) return;
     e.preventDefault(); go(a.getAttribute('href'));
   });
   chrome(); route();
@@ -39,13 +39,15 @@ function chrome() {
   const navCats = D.categories.filter(c => c.showInNav);
   $('#nav').innerHTML = [
     ['/', 'Home'], ...(D.trees.enabled ? [['/christmas-trees/', '🎄 Christmas Trees', 'tree']] : []),
-    ['/shop/', 'Shop All'], ...navCats.map(c => ['/' + c.id + '/', c.title]),
+    ['/shop/', 'All Departments'], ...navCats.map(c => ['/' + c.id + '/', c.title]),
     ['/request-an-item/', 'Request an Item'], ['/cart/', '🛒 Cart (' + cart.length + ')'], ['/contact/', 'Contact']
   ].map(([h, t, cls]) => `<a href="${h}" class="${cls || ''}">${esc(t)}</a>`).join('');
   $('#footer').innerHTML = `
     <div class="script" style="font-size:1.4rem">${esc(s.name)}</div>
     <div class="slogan" style="font-size:1rem">${esc(s.slogan)}</div>
     <p>${esc(s.address)} • <a href="${telHref(s.phone)}">${esc(s.phone)}</a> • <a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>
+    <nav class="foot-depts" aria-label="Departments">${shopCats().map(c => `<a href="/${c.id}/">${esc(c.title)}</a>`).join('')}</nav>
+    <p>${esc(s.hours || '')}</p>
     <p><a href="/request-an-item/">Request an Item</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/refund-policy/">Refund Policy</a><a href="/admin/">Admin</a></p>
     <p>© ${new Date().getFullYear()} ${esc(s.name)}. ${esc(s.est)}</p>`;
 }
@@ -64,6 +66,8 @@ function route() {
     'custom-uv-3d-prints': () => (window.WF_PQ ? window.WF_PQ.store(app, D) : category('custom-uv-3d-prints')), 'request-an-item': inquiry, cart: cartPage, checkout, contact,
     'privacy-policy': () => policy('Privacy Policy', D.policies.privacy), 'refund-policy': () => policy('Refund Policy', D.policies.refund),
     order: () => orderDone(new URLSearchParams(location.search).get('id')), admin };
+  const moved = { 'mens-apparel': 'mens-clothing', 'womens-apparel': 'womens-clothing', 'casual-clothing': 'shop', music: 'music-usb-speakers' };
+  if (moved[seg]) { history.replaceState(null, '', '/' + moved[seg] + '/'); return route(); }
   if (fixed[seg]) fixed[seg](); else if (D.categories.some(c => c.id === seg)) category(seg); else notFound();
   meta(WF_SEO.pages(D).some(p => p.path === full) ? full : key);
   window.scrollTo(0, 0); app.focus({ preventScroll: true });
@@ -94,9 +98,10 @@ function home() {
     <div class="tagline">${esc(s.tagline)}</div>
     <div class="home-cta">
       ${D.trees.enabled ? `<a class="btn big" href="/christmas-trees/">🎄 Order a Christmas Tree</a>` : ''}
-      <a class="btn gold big" href="/shop/">🛍️ Shop Now</a>
+      <a class="btn gold big" href="/shop/">🛍️ Shop All Departments</a>
     </div>
-  </section>`;
+  </section>
+  ${WF_SEO.homeDepts(D)}`;
   denaBanner();
 }
 /* Christmas in DENA free-tree banner: text follows the live registration status; admins can hide it from /admin/trees/ */
@@ -115,32 +120,31 @@ async function denaBanner() {
   } catch (e) { /* banner is optional */ }
 }
 /* departments shown on the Shop page (Christmas trees have their own page) */
-const shopCats = () => D.categories.filter(c => !/christmas|tree/i.test(c.id + ' ' + c.title));
-const isQuote = c => !!c && (c.quote || c.id === 'screen-printing');
+const shopCats = () => WF_SEO.shopCats(D);
+const isQuote = c => !!c && (c.mode === 'quote' || c.quote || c.id === 'screen-printing');
 function shop() {
-  const I = D.inquiry || {};
-  app.innerHTML = `<div class="shop-head">
-    <p class="xm-kicker">Shop ${esc(D.site.name)}</p>
-    <h1>${esc(I.shopTitle || 'What We Carry')}</h1>
-    <p>${esc(I.shopIntro || 'Browse our departments, or tell us what you need and we\'ll find it or make it for you.')}</p>
-    <a class="btn" href="#request">Request an Item</a>
-  </div>
-  <div class="shop-list">${shopCats().map(c => `<article class="shop-item" style="--c:${esc(c.color)}">
-    <h2>${esc(c.title)}</h2>
-    ${c.subtitle ? `<p class="shop-sub">${esc(c.subtitle)}</p>` : ''}
-    ${c.description ? `<p class="note">${esc(c.description)}</p>` : ''}
-    ${isQuote(c) ? `<p class="shop-tag">📸 Send a photo for a free quote</p>` : ''}
-    <div class="shop-btns">${c.products.length || c.pqStore ? `<a class="btn small gold" href="/${c.id}/">Shop ${esc(c.title)}</a>` : ''}
-    ${c.pqStore ? `<a class="btn small ghost" href="/${c.id}/">Get a Quote</a>` : `<a class="btn small ${c.products.length ? 'ghost' : ''}" href="#request" data-req="${esc(c.title)}">${isQuote(c) ? 'Get a Quote' : 'Request This'}</a>`}</div>
-  </article>`).join('')}</div>
-  ${shopCats().filter(c => c.products.length).map(c => `<h2>${esc(c.title)}</h2>${productGrid(c)}`).join('')}
-  <section id="request" class="req-wrap">${requestForm()}</section>`;
-  bindAdd(); bindRequest();
-  app.querySelectorAll('[data-req]').forEach(a => a.onclick = e => { e.preventDefault(); const sel = $('#idept'); sel.value = a.dataset.req; sel.dispatchEvent(new Event('change')); $('#request').scrollIntoView({ behavior: 'smooth' }); });
+  app.innerHTML = WF_SEO.shopHTML(D) +
+    shopCats().filter(c => c.products.length).map(c => `<h2>${esc(c.title)}</h2>${productGrid(c)}`).join('') +
+    `<section id="request" class="req-wrap">${requestForm()}</section>`;
+  bindAdd(); bindRequest(); bindInquire();
   if (location.hash === '#request') setTimeout(() => $('#request').scrollIntoView(), 50);
 }
+/* "Inquire" / "Request a Quote" buttons open the form on the same page, pre-filled with the department */
+function bindInquire() {
+  app.querySelectorAll('[data-inquire]').forEach(a => a.onclick = e => {
+    const f = $('#iq'); if (!f) return;
+    e.preventDefault();
+    const c = D.categories.find(x => x.id === a.dataset.inquire);
+    e.stopPropagation();
+    if (c) { f.Department.value = c.title; }
+    setKind(f, a.dataset.type || WF_SEO.modeOf(c).type);
+    f.Department.dispatchEvent(new Event('change'));
+    f.closest('section, .inq-slot').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => f.Item.focus({ preventScroll: true }), 400);
+  });
+}
 function productGrid(c) {
-  if (!c.products.length) return `<div class="card note"><p>We're adding products to this section. Don't see what you want?</p><a class="btn" href="/request-an-item/?dept=${encodeURIComponent(c.title)}">Request an Item from ${esc(c.title)}</a> <a class="btn ghost" href="${telHref(D.site.phone)}">Call ${esc(D.site.phone)}</a></div>`;
+  if (!c.products.length) return '';
   return `<div class="products">${c.products.map((p, i) => `<div class="product">
     <div class="img">${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : '👕'}</div>
     <div class="body"><b>${esc(p.name)}</b><span class="note">${esc(p.description || '')}</span>
@@ -160,11 +164,10 @@ function bindAdd() {
 function category(id) {
   const c = D.categories.find(x => x.id === id);
   if (!c) return home();
-  app.innerHTML = `<div class="page-head" style="border-color:${c.color}"><h1>${esc(c.title)}</h1><p><b>${esc(c.subtitle)}</b></p><p>${esc(c.description)}</p></div>
-  ${id === 'screen-printing' ? `<div class="card"><h2>Request a custom print quote</h2><p>Send us your design, quantity and sizes. <a class="btn small" href="/request-an-item/?dept=${encodeURIComponent(c.title)}">Request a Quote + Send Photo</a> <a class="btn small gold" href="${telHref(D.site.phone)}">Call</a></p></div>` : ''}
-  ${productGrid(c)}
-  ${c.products.length ? `<div class="card cta"><div><h2>Don't see it?</h2><p>Ask us — we can often get it or make it.</p></div><a class="btn" href="/request-an-item/?dept=${encodeURIComponent(c.title)}">Request an Item →</a></div>` : ''}`;
-  bindAdd();
+  app.innerHTML = WF_SEO.categoryHTML(c, D);
+  if (c.products.length) $('.dept-body').insertAdjacentHTML('beforebegin', `<h2>Shop ${esc(c.title)}</h2>${productGrid(c)}`);
+  $('#inquire').innerHTML = `<section class="req-wrap">${requestForm(false, c)}</section>`;
+  bindAdd(); bindRequest(); bindInquire();
 }
 
 /* ---------- Christmas trees ---------- */
@@ -531,75 +534,129 @@ function payCard(p, o, main) {
 
 /* ---------- Request an item / quote ---------- */
 const LS_INQ = 'wf_inquiries';
+const KINDS = [['availability', 'Check availability', 'Ask if an item, size or color is in the store'], ['special-order', 'Special order', "Can't find it? Wayne will do his best to get it"],
+  ['quote', 'Custom quote', 'Screen printing, UV or 3D printing, bulk orders'], ['general', 'General question', 'Anything else']];
+const BTN = { availability: 'Ask About Availability →', 'special-order': 'Send Special Order Request →', quote: 'Request My Quote →', general: 'Send Message →' };
 function inquiry() {
-  const I = D.inquiry || {};
-  if (new URLSearchParams(location.search).get('sent')) {
-    app.innerHTML = `<div class="page-head"><h1>Request sent! 🎉</h1></div><div class="card ok">Thank you! We received your request and will reach out with price and availability. Questions? Call or text <a href="${telHref(D.site.phone)}">${esc(D.site.phone)}</a>.</div><p><a class="btn" href="/shop/">Back to Shop</a></p>`;
-    return;
-  }
+  const I = D.inquiry || {}, sent = new URLSearchParams(location.search).get('sent');
+  if (sent) { app.innerHTML = sentHTML(sent, false); return; }
   app.innerHTML = `<div class="page-head"><h1>${esc(I.title || 'Request an Item or Quote')}</h1><p>${esc(I.intro || '')}</p></div>
-  <div class="steps"><div><b>1</b>Tell us what you need</div><div><b>2</b>We reply with price & availability</div><div><b>3</b>Pay, then pickup or delivery</div></div>
+  <div class="steps"><div><b>1</b>Tell us what you need</div><div><b>2</b>We reply with price & availability</div><div><b>3</b>Pick up, delivery, or we make it for you</div></div>
   <section id="request" class="req-wrap">${requestForm(true)}</section>`;
   bindRequest();
 }
-/* request form (Shop page + Request page), modeled on the Print Queen custom request form */
-function requestForm(noHead) {
-  const s = D.site, q = new URLSearchParams(location.search), F = D.fulfillment, I = D.inquiry || {};
-  const depts = [...shopCats().map(c => c.title), 'Bulk / Team / Event Order', 'Something else'];
-  const pick = q.get('dept') && depts.includes(q.get('dept')) ? q.get('dept') : depts[0];
-  return `${noHead ? '' : `<p class="xm-kicker">Can't find it?</p><h2 class="req-title">Request an Item</h2><p class="req-intro">${esc(I.intro || '')}</p>`}
-  <form id="iq" class="card req-form" method="POST" enctype="multipart/form-data" novalidate>
-    <input type="text" name="_honey" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+function sentHTML(ref, inline) {
+  return `<div class="card ok sent-card" role="status" tabindex="-1"><h2>Request received! 🎉</h2>
+  <p>Your reference number is <b class="ref">${esc(ref)}</b>.${inline ? ' We also emailed you a confirmation.' : ''}</p>
+  <p>We'll reply with price and availability as soon as we can. If we don't have it, Wayne will do his best to get it for you.</p>
+  <p>Questions? Call or text <a href="${telHref(D.site.phone)}">${esc(D.site.phone)}</a> and mention your reference number.</p>
+  <p><a class="btn" href="/shop/">Back to All Departments</a></p></div>`;
+}
+const setKind = (f, k) => { const r = f.querySelector(`input[name="kind"][value="${k}"]`); if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } };
+/* one inquiry form for every page; department, type and source page are filled in automatically */
+function requestForm(noHead, cat) {
+  const q = new URLSearchParams(location.search), F = D.fulfillment, I = D.inquiry || {};
+  const depts = [...shopCats().map(c => c.title), ...(D.trees.enabled ? ['Christmas Trees'] : []), 'Bulk / Team / Event Order', 'Something else'];
+  const pick = cat ? cat.title : q.get('dept') && depts.includes(q.get('dept')) ? q.get('dept') : 'Something else';
+  const c0 = cat || D.categories.find(x => x.title === pick);
+  const kind = KINDS.some(k => k[0] === q.get('type')) && !cat ? q.get('type') : c0 ? WF_SEO.modeOf(c0).type : 'special-order';
+  const head = cat ? `<p class="xm-kicker">${esc(cat.title)}</p><h2 class="req-title">${esc(WF_SEO.modeOf(cat).cta)}</h2><p class="req-intro">Your request is linked to this page so we know exactly what you're asking about. ${esc(I.askLine || '')}</p>`
+    : noHead ? '' : `<p class="xm-kicker">Can't find it?</p><h2 class="req-title">Request an Item</h2><p class="req-intro">${esc(I.intro || '')}</p>`;
+  return `${head}
+  <form id="iq" class="card req-form" method="POST" enctype="multipart/form-data" novalidate data-start="${Date.now()}">
+    <input type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
     <input type="hidden" name="_captcha" value="false"><input type="hidden" name="_template" value="table">
     <input type="hidden" name="_next" value=""><input type="hidden" name="_subject" value=""><input type="hidden" name="_cc" value="">
-    <h3>What would you like?</h3>
-    <label for="idept">Item / department *</label><select id="idept" name="Department">${depts.map(d => `<option ${d === pick ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+    <fieldset class="kinds"><legend>What do you need?</legend><div class="choices">${KINDS.map(([v, t, n]) => `<label class="choice"><input type="radio" name="kind" value="${v}" ${v === kind ? 'checked' : ''}><span><b>${t}</b><span class="note">${esc(n)}</span></span></label>`).join('')}</div></fieldset>
+    <label for="idept">Department</label><select id="idept" name="Department">${depts.map(d => `<option ${d === pick ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
     <div id="quoteNote" class="quote-note"></div>
-    <label for="iuse">Personal or business use?</label><select id="iuse" name="Use"><option>Personal</option><option>Business</option><option>Event</option><option>Team</option></select>
-    <label for="iitem">Item you want *</label><input id="iitem" name="Item" required value="${esc(q.get('item') || '')}" placeholder="e.g. 24 black tees with our logo, fitted cap, 3D printed keychains">
-    <div class="row"><div><label for="isize">Size / color / style</label><input id="isize" name="Size / color / style" placeholder="e.g. XL, royal blue"></div>
-      <div><label for="iqty">Quantity</label><input id="iqty" name="Quantity" type="number" min="1" value="1" inputmode="numeric"></div></div>
-    <div class="row"><div><label for="idate">Needed by</label><input id="idate" name="Needed by" type="date" min="${isoLocal(new Date())}"></div>
-      <div><label for="ibudget">Budget (optional)</label><input id="ibudget" name="Budget" placeholder="e.g. $50, or $15 per shirt"></div></div>
-    <label for="idet">Details *</label><textarea id="idet" name="Details" required placeholder="Describe the item, design, text, colors, or anything else that helps us find or make it."></textarea>
-    <label for="iphoto">Photo, logo or design (optional)</label><input id="iphoto" name="attachment" type="file" accept="image/*,.pdf">
-    <p class="note">Attach a photo, logo, sketch or inspiration picture if it helps explain your request.</p>
+    <label for="iitem" id="iitemL">Item, product or service *</label><input id="iitem" name="Item" value="${esc(q.get('item') || '')}" maxlength="300" placeholder="e.g. black heavyweight tee, fitted cap, phone charger, 24 custom shirts">
+    <div class="row"><div><label for="ibrand">Brand preference</label><input id="ibrand" name="Brand" maxlength="120" placeholder="Any, or a brand you like"></div>
+      <div><label for="isize">Size / color</label><input id="isize" name="Size / color" maxlength="160" placeholder="e.g. XL, royal blue, 7 3/8"></div></div>
+    <div class="row"><div><label for="iqty">Quantity</label><input id="iqty" name="Quantity" type="number" min="1" max="100000" value="1" inputmode="numeric"></div>
+      <div><label for="idate">Needed by</label><input id="idate" name="Needed by" type="date" min="${isoLocal(new Date())}"></div></div>
+    <div class="quote-only"><label for="icust">Customization details</label><textarea id="icust" name="Customization" maxlength="2000" placeholder="Print locations (front/back/sleeve), ink colors, names & numbers, text, material, size in inches…"></textarea>
+      <div class="row"><div><label for="iuse">This is for</label><select id="iuse" name="Use"><option>Personal</option><option>Business</option><option>Event</option><option>Team</option><option>School / church / organization</option></select></div>
+      <div><label for="ibudget">Budget (optional)</label><input id="ibudget" name="Budget" maxlength="80" placeholder="e.g. $15 per shirt"></div></div></div>
+    <label for="idet">Message</label><textarea id="idet" name="Details" maxlength="4000" placeholder="Anything else that helps us find or make it."></textarea>
+    <label for="iphoto" id="iphotoL">Photo, logo or artwork (optional)</label><input id="iphoto" name="attachment" type="file" accept="image/*,.pdf" multiple>
+    <p class="note" id="iphotoN">Up to 3 files — JPG, PNG, WebP, HEIC or PDF, 3 MB each. A phone photo is fine.</p>
     <h3>How would you like to get it?</h3>
     <div class="choices">${[F.pickupEnabled && 'Pick up at store', F.deliveryEnabled && 'Local delivery', F.shipEnabled && 'Ship within California', 'Not sure yet'].filter(Boolean).map((t, i) => `<label class="choice"><input type="radio" name="Delivery" value="${esc(t)}" ${i ? '' : 'checked'}><span><b>${esc(t)}</b></span></label>`).join('')}</div>
     <h3>Your contact info</h3>
-    <div class="row"><div><label for="iname">Full name *</label><input id="iname" name="name" autocomplete="name" required></div>
-      <div><label for="iphone">Mobile phone *</label><input id="iphone" name="Phone" type="tel" autocomplete="tel" required></div></div>
-    <label for="iemail">Email *</label><input id="iemail" name="email" type="email" autocomplete="email" required>
-    <label>Best way to reach you</label>
-    <div class="choices">${['Text', 'Call', 'Email'].map((t, i) => `<label class="choice"><input type="radio" name="Reach by" value="${t}" ${i ? '' : 'checked'}><span><b>${t}</b></span></label>`).join('')}</div>
-    <div id="iqErr" style="margin-top:12px"></div>
-    <button class="btn" type="submit" style="width:100%;margin-top:12px">Send My Request →</button>
-    <p class="note">No payment now. By sending you agree to be contacted about this request. See our <a href="/privacy-policy/">Privacy Policy</a>.</p>
+    <div class="row"><div><label for="iname">Full name *</label><input id="iname" name="name" autocomplete="name" maxlength="100" required></div>
+      <div><label for="iemail">Email *</label><input id="iemail" name="email" type="email" autocomplete="email" maxlength="160" required></div></div>
+    <div class="row"><div><label for="iphone">Phone (optional)</label><input id="iphone" name="Phone" type="tel" autocomplete="tel" maxlength="40"></div>
+      <div><label>Best way to reach you</label><select name="Reach by"><option>Text</option><option>Call</option><option>Email</option></select></div></div>
+    <div id="iqErr" style="margin-top:12px" aria-live="polite"></div>
+    <button class="btn" id="iqBtn" type="submit" style="width:100%;margin-top:12px">${BTN[kind]}</button>
+    <p class="note">No payment now. We'll email you a confirmation with your reference number. See our <a href="/privacy-policy/">Privacy Policy</a>.</p>
   </form>`;
+}
+/* shrink big photos in the browser so uploads stay small and fast */
+function fileToData(file) {
+  return new Promise((ok, bad) => {
+    const r = new FileReader(); r.onerror = () => bad(new Error('read'));
+    r.onload = () => {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 900e3) return ok({ name: file.name, data: r.result });
+      const im = new Image(); im.onerror = () => ok({ name: file.name, data: r.result });
+      im.onload = () => { const k = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        const g = c.getContext('2d'); if (file.type === 'image/png') { g.drawImage(im, 0, 0, c.width, c.height); const png = c.toDataURL('image/png'); if (png.length < 3.9e6) return ok({ name: file.name, data: png }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+        g.drawImage(im, 0, 0, c.width, c.height); ok({ name: file.name.replace(/\.\w+$/, '') + '.jpg', data: c.toDataURL('image/jpeg', .85) }); };
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
 }
 function bindRequest() {
   const f = $('#iq'), s = D.site; if (!f) return;
-  const target = () => { const c = D.categories.find(x => x.title === f.Department.value); return isQuote(c) && s.quoteEmail ? s.quoteEmail : s.email; };
-  const note = () => {
-    const c = D.categories.find(x => x.title === f.Department.value);
-    $('#quoteNote').innerHTML = isQuote(c) ? `<div class="ok">📸 <b>${esc(c.title)} quote:</b> attach your design or photo below. Your request and photo go to <b>${esc(target())}</b> and we'll email your quote.</div>` : '';
+  const kind = () => (f.querySelector('input[name="kind"]:checked') || {}).value || 'availability';
+  const fallbackTo = () => { const c = D.categories.find(x => x.title === f.Department.value); return isQuote(c) && s.quoteEmail ? s.quoteEmail : (s.inquiryEmail || s.email); };
+  const sync = () => {
+    const k = kind(), c = D.categories.find(x => x.title === f.Department.value), quote = k === 'quote';
+    f.classList.toggle('is-quote', quote);
+    $('#iqBtn').textContent = BTN[k];
+    $('#iitemL').textContent = k === 'general' ? 'Subject (optional)' : quote ? 'What should we make? *' : 'Item, product or service *';
+    $('#iphotoL').textContent = quote ? 'Your logo, design or artwork' : 'Photo of the item (optional)';
+    $('#quoteNote').innerHTML = quote ? `<div class="ok">📸 <b>${esc(c ? c.title : 'Custom')} quote:</b> attach your design or a photo and tell us sizes and quantities. We'll email your quote.</div>`
+      : k === 'special-order' ? `<div class="ok">🔎 <b>Special order:</b> tell us the item, brand, size and color. Wayne will do his best to get it for you.</div>` : '';
   };
-  f.Department.onchange = note; note();
-  f.onsubmit = e => {
-    const err = [];
-    [['Item', 'item'], ['Details', 'details'], ['name', 'name'], ['Phone', 'phone'], ['email', 'email']].forEach(([k, l]) => !f[k].value.trim() && err.push(l));
-    if (f.email.value && !/^\S+@\S+\.\S+$/.test(f.email.value)) err.push('valid email');
-    const file = f.attachment.files[0];
-    if (file && file.size > 5 * 1024 * 1024) err.push('photo under 5 MB');
-    if (err.length) { e.preventDefault(); $('#iqErr').innerHTML = '<div class="warn" role="alert">Please complete: ' + esc(err.join(', ')) + '</div>'; return; }
-    const id = 'RQ' + Date.now().toString(36).toUpperCase().slice(-6);
-    f._subject.value = `Item request ${id} — ${f.Department.value} — ${f.name.value.trim()}`;
-    f._next.value = location.origin + '/request-an-item/?sent=' + id;
-    const to = target(); f._cc.value = to !== s.email && s.email ? s.email : '';
+  f.addEventListener('change', e => { if (e.target.name === 'kind' || e.target === f.Department) sync(); });
+  sync();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const k = kind(), err = [], files = [...f.attachment.files];
+    if (k !== 'general' && !f.Item.value.trim()) err.push(k === 'quote' ? 'what we should make' : 'the item you want');
+    if (k === 'general' && !f.Details.value.trim() && !f.Item.value.trim()) err.push('your message');
+    if (!f.name.value.trim()) err.push('your name');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim())) err.push('a valid email');
+    if (files.length > 3) err.push('no more than 3 files');
+    if (files.some(x => x.size > 12e6 || (!/^image\//.test(x.type) && x.size > 3e6))) err.push('smaller files (3 MB max for PDFs)');
+    if (err.length) { $('#iqErr').innerHTML = '<div class="warn" role="alert">Please add ' + esc(err.join(', ')) + '.</div>'; return; }
+    const btn = $('#iqBtn'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Sending…'; $('#iqErr').innerHTML = '';
+    const body = { kind: k, category: f.Department.value, item: f.Item.value.trim(), brand: f.Brand.value.trim(), sizeColor: f['Size / color'].value.trim(),
+      quantity: f.Quantity.value, neededBy: f['Needed by'].value, budget: k === 'quote' ? f.Budget.value.trim() : '', customization: k === 'quote' ? f.Customization.value.trim() : '',
+      useType: k === 'quote' ? f.Use.value : '', message: f.Details.value.trim(), deliveryPref: (f.querySelector('input[name="Delivery"]:checked') || {}).value || '',
+      name: f.name.value.trim(), email: f.email.value.trim(), phone: f.Phone.value.trim(), reachBy: f['Reach by'].value, website: f.website.value,
+      sourcePage: location.pathname + location.search, sourceTitle: document.title, elapsedMs: Date.now() - +f.dataset.start,
+      idempotencyKey: f.dataset.key || (f.dataset.key = Date.now().toString(36) + Math.random().toString(36).slice(2, 10)) };
+    try { body.files = await Promise.all(files.slice(0, 3).map(fileToData)); } catch { body.files = []; }
+    let res = null, j = {};
+    try { res = await fetch('/api/inquiries/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); j = await res.json().catch(() => ({})); } catch { res = null; }
+    if (res && res.ok && j.ref) {
+      const all = load(LS_INQ, []); all.unshift({ id: j.ref, created: new Date().toLocaleString(), dept: body.category, item: body.item, size: body.sizeColor, qty: body.quantity, date: body.neededBy, budget: body.budget, details: body.message, how: body.deliveryPref, name: body.name, phone: body.phone, email: body.email, reach: body.reachBy }); save(LS_INQ, all.slice(0, 50));
+      const box = f.parentElement; f.outerHTML = sentHTML(j.ref, !!j.emailed); const sc = box.querySelector('.sent-card'); sc && sc.focus(); sc && sc.scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (res && res.status >= 400 && res.status < 500 && !j.fallback) { btn.disabled = false; btn.textContent = label; $('#iqErr').innerHTML = `<div class="warn" role="alert">${esc(j.error || 'Please check the form and try again.')}</div>`; return; }
+    // the request system is unreachable: send the same form by email so the request is never lost
+    const ref = 'WF-' + Date.now().toString(36).toUpperCase().slice(-6), to = fallbackTo();
+    f._subject.value = `${k === 'quote' ? 'Quote request' : 'Item request'} ${ref} — ${f.Department.value} — ${f.name.value.trim()}`;
+    f._next.value = location.origin + '/request-an-item/?sent=' + ref;
+    f._cc.value = to !== (s.inquiryEmail || s.email) ? (s.inquiryEmail || s.email) : '';
     f.action = 'https://formsubmit.co/' + to.trim();
-    const r = { id, created: new Date().toLocaleString(), dept: f.Department.value, item: f.Item.value.trim(), size: f['Size / color / style'].value.trim(), qty: f.Quantity.value, date: f['Needed by'].value, budget: f.Budget.value.trim(), details: f.Details.value.trim(), how: f.Delivery.value, name: f.name.value.trim(), phone: f.Phone.value.trim(), email: f.email.value.trim(), reach: f['Reach by'].value };
-    const all = load(LS_INQ, []); all.unshift(r); save(LS_INQ, all);
-    // normal form POST (lets the photo upload); FormSubmit emails it and sends the customer back to our thank-you page
+    f.insertAdjacentHTML('beforeend', `<input type="hidden" name="Reference" value="${ref}"><input type="hidden" name="Sent from page" value="${esc(location.pathname)}">`);
+    HTMLFormElement.prototype.submit.call(f);
   };
 }
 function inqText(r) {
@@ -608,13 +665,14 @@ function inqText(r) {
 
 function contact() {
   const s = D.site;
-  app.innerHTML = `<div class="page-head"><h1>Contact Us</h1></div>
-  <div class="row"><div class="card"><h3>Visit</h3><p>📍 ${esc(s.address)}</p><p>🕑 ${esc(s.hours)}</p>
+  app.innerHTML = `<div class="page-head"><h1>Contact Us</h1><p>Questions about an item, a custom order or the tree lot? Visit, call, or send us a message — every message gets a reference number.</p></div>
+  <div class="row"><div class="card"><h2>Visit</h2><p>📍 ${esc(s.address)}</p><p>🕑 ${esc(s.hours)}</p>
     <p>📞 <a href="${telHref(s.phone)}">${esc(s.phone)}</a></p><p>📧 <a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>
-    <iframe title="Map" src="https://maps.google.com/maps?q=${encodeURIComponent(s.address)}&output=embed" style="width:100%;height:260px;border:0;border-radius:10px" loading="lazy"></iframe></div>
-  <form class="card" id="cf"><h3>Send a message</h3><label for="cn">Name</label><input id="cn" required><label for="ce">Email or phone</label><input id="ce" required>
-    <label for="cm">Message</label><textarea id="cm" required></textarea><button class="btn" style="margin-top:10px">Send</button></form></div>`;
-  $('#cf').onsubmit = e => { e.preventDefault(); location.href = `mailto:${s.email}?subject=${encodeURIComponent('Website message from ' + $('#cn').value)}&body=${encodeURIComponent($('#cm').value + '\n\nReply to: ' + $('#ce').value)}`; };
+    <p><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.address)}" target="_blank" rel="noopener">Get Directions</a></p>
+    <iframe title="Map to Wayne's Fashion" src="https://maps.google.com/maps?q=${encodeURIComponent(s.address)}&output=embed" style="width:100%;height:260px;border:0;border-radius:10px" loading="lazy"></iframe></div>
+  <section class="req-wrap"><h2>Send a message</h2>${requestForm(true)}</section></div>`;
+  setKind($('#iq'), 'general');
+  bindRequest();
 }
 function policy(t, body) { app.innerHTML = `<div class="page-head"><h1>${t}</h1></div><div class="card prose">${esc(body)}</div>`; }
 
@@ -627,7 +685,7 @@ function admin() {
     return;
   }
   const tabs = { general: 'Site Info', sections: 'Sections & Products', trees: 'Christmas Trees', delivery: 'Delivery & Shipping', payments: 'Payments & QR', policies: 'Policies', orders: 'Orders (this device)', publish: 'Save & Publish' };
-  app.innerHTML = `<div class="admin"><h1>Admin</h1><p><a class="btn gold" href="/admin/trees/" data-full>🎄 Christmas in DENA — Free Tree Registrations</a></p><p class="note">Changes save instantly in this browser. Use <b>Save & Publish</b> to download <code>data.json</code> and upload it to the website so everyone sees them.</p>
+  app.innerHTML = `<div class="admin"><h1>Admin</h1><p><a class="btn" href="/admin/inquiries/" data-full>📬 Customer Inquiries &amp; Quotes</a> <a class="btn gold" href="/admin/trees/" data-full>🎄 Christmas in DENA — Free Tree Registrations</a></p><p class="note">Changes save instantly in this browser. Use <b>Save & Publish</b> to download <code>data.json</code> and upload it to the website so everyone sees them.</p>
   <div class="tabs">${Object.entries(tabs).map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="pane"></div></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; admin(); });
   ({ general: aGeneral, sections: aSections, trees: aTrees, delivery: aDelivery, payments: aPayments, policies: aPolicies, orders: aOrders, publish: aPublish })[tab]($('#pane'));
@@ -639,6 +697,16 @@ function field(label, obj, key, type = 'text') {
   const input = type === 'textarea' ? `<textarea id="${id}">${esc(v)}</textarea>` : type === 'checkbox' ? `<input id="${id}" type="checkbox" ${v ? 'checked' : ''} style="width:auto">` : `<input id="${id}" type="${type}" value="${esc(v)}">`;
   setTimeout(() => { const el = document.getElementById(id); if (el) el.oninput = el.onchange = () => { obj[key] = type === 'checkbox' ? el.checked : el.value; commit(); }; });
   return `<label for="${id}">${label}</label>${input}`;
+}
+function selField(label, obj, key, opts) {
+  const id = 'f' + Math.random().toString(36).slice(2);
+  setTimeout(() => { const el = document.getElementById(id); if (el) el.onchange = () => { obj[key] = el.value; commit(); }; });
+  return `<label for="${id}">${label}</label><select id="${id}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${obj[key] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+}
+function linesField(label, obj, key) {
+  const id = 'f' + Math.random().toString(36).slice(2);
+  setTimeout(() => { const el = document.getElementById(id); if (el) el.oninput = () => { obj[key] = el.value.split('\n').map(x => x.trim()).filter(Boolean); commit(); }; });
+  return `<label for="${id}">${label}</label><textarea id="${id}">${esc((obj[key] || []).join('\n'))}</textarea>`;
 }
 function imgField(label, obj, key) {
   const id = 'i' + Math.random().toString(36).slice(2);
@@ -661,8 +729,10 @@ function aGeneral(p) {
   ${field('Store hours', s, 'hours')}
   ${field('Request page title', (D.inquiry = D.inquiry || {}), 'title')}${field('Request page intro', D.inquiry, 'intro', 'textarea')}
   ${field('Shop page title', D.inquiry, 'shopTitle')}${field('Shop page intro', D.inquiry, 'shopIntro', 'textarea')}
-  ${field('Quote email — screen printing & custom UV/3D print requests (with photos) go here', s, 'quoteEmail')}
-  <p class="note">Request forms are emailed through FormSubmit. The first request to each email address sends a one-time "Activate" email to that inbox — click it once.</p>
+  ${field('Inquiry email — backup address if the inquiry system is ever offline', s, 'inquiryEmail')}
+  ${field('Quote email — backup address for printing quotes', s, 'quoteEmail')}
+  ${field("“Can't find it?” line shown on every department", D.inquiry, 'askLine', 'textarea')}
+  <p class="note">Inquiries are saved in the <a href="/admin/inquiries/" data-full>Inquiries dashboard</a> and emailed to the addresses set in Vercel (INQUIRY_NOTIFY_EMAIL). If the system is ever offline the form falls back to FormSubmit, which sends a one-time "Activate" email to each new address — click it once.</p>
   ${field('Order notification endpoint (e.g. Formspree URL — orders get emailed to you)', s, 'orderEndpoint')}
   ${field('Admin password', s, 'adminPassword')}</div>`;
 }
@@ -671,14 +741,25 @@ function aSections(p) {
   <details class="card" ${ci === 0 ? '' : ''}><summary><b style="color:${c.color}">■</b> <b>${esc(c.title)}</b> — ${c.products.length} products</summary>
    <div class="row"><div>${field('Section name', c, 'title')}</div><div>${field('Color', c, 'color', 'color')}</div></div>
    ${field('Subtitle', c, 'subtitle')}${field('Description', c, 'description', 'textarea')}${field('Show in top menu', c, 'showInNav', 'checkbox')}${field('Quote requests with photo (go to the quote email)', c, 'quote', 'checkbox')}
+   <div class="row"><div>${field('Icon (emoji)', c, 'icon')}</div><div>${selField('How customers buy', c, 'mode', [['in-store', 'Available in-store (Inquire About Availability)'], ['quote', 'Custom order (Request a Quote)'], ['online', 'Online purchase'], ['seasonal', 'Seasonal']])}</div></div>
    ${field('Google title (SEO) — blank = automatic', c, 'seoTitle')}${field('Google description (SEO) — blank = automatic', c, 'seoDescription', 'textarea')}
+   <details class="card"><summary><b>Page content</b> — ${(c.blocks || []).length} sections, ${(c.faq || []).length} questions</summary>
+    ${(c.blocks = c.blocks || []).map((b, bi) => `<div class="card">${field('Heading', b, 'h')}${field('Paragraph', b, 'p', 'textarea')}${linesField('Bullet list (one item per line)', b, 'items')}<button class="btn small ghost" data-delb="${ci}:${bi}">Delete this section</button></div>`).join('')}
+    <button class="btn small" data-addb="${ci}">+ Add content section</button>
+    <h3>Questions (FAQ)</h3>
+    ${(c.faq = c.faq || []).map((q, qi) => `<div class="card">${field('Question', q, 'q')}${field('Answer', q, 'a', 'textarea')}<button class="btn small ghost" data-delq="${ci}:${qi}">Delete question</button></div>`).join('')}
+    <button class="btn small" data-addq="${ci}">+ Add question</button></details>
    <p><button class="btn small ghost" data-up="${ci}">↑ Move up</button> <button class="btn small ghost" data-delsec="${ci}">Delete section</button></p>
    <h3>Products</h3>
    ${c.products.map((pr, pi) => `<div class="card"><div class="row"><div>${field('Name', pr, 'name')}</div><div>${field('Price ($)', pr, 'price', 'number')}</div></div>
      ${field('Description', pr, 'description')}${field('Options (comma separated, e.g. S,M,L,XL)', pr, 'options')}${imgField('Photo', pr, 'image')}${field('Sold out', pr, 'soldOut', 'checkbox')}
      <button class="btn small ghost" data-delp="${ci}:${pi}">Delete product</button></div>`).join('')}
    <button class="btn small" data-addp="${ci}">+ Add product</button></details>`).join('');
-  $('#addSec').onclick = () => { const t = prompt('New section name (e.g. Kids, Shoes, Halloween)'); if (!t) return; D.categories.push({ id: t.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36).slice(-3), title: t, color: '#d32f2f', subtitle: '', description: '', showInNav: true, products: [] }); commit(); admin(); };
+  $('#addSec').onclick = () => { const t = prompt('New section name (e.g. Kids, Shoes, Halloween)'); if (!t) return; D.categories.push({ id: t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), title: t, icon: '🛍️', color: '#d32f2f', mode: 'in-store', subtitle: '', description: '', showInNav: false, blocks: [], faq: [], related: [], products: [] }); commit(); admin(); };
+  p.querySelectorAll('[data-addb]').forEach(b => b.onclick = () => { D.categories[+b.dataset.addb].blocks.push({ h: 'New section', p: '', items: [] }); commit(); admin(); });
+  p.querySelectorAll('[data-delb]').forEach(b => b.onclick = () => { const [c, i] = b.dataset.delb.split(':'); if (confirm('Delete this content section?')) { D.categories[c].blocks.splice(i, 1); commit(); admin(); } });
+  p.querySelectorAll('[data-addq]').forEach(b => b.onclick = () => { D.categories[+b.dataset.addq].faq.push({ q: 'New question?', a: '' }); commit(); admin(); });
+  p.querySelectorAll('[data-delq]').forEach(b => b.onclick = () => { const [c, i] = b.dataset.delq.split(':'); if (confirm('Delete this question?')) { D.categories[c].faq.splice(i, 1); commit(); admin(); } });
   p.querySelectorAll('[data-addp]').forEach(b => b.onclick = () => { D.categories[+b.dataset.addp].products.push({ name: 'New product', price: '', description: '', options: '', image: '' }); commit(); admin(); });
   p.querySelectorAll('[data-delp]').forEach(b => b.onclick = () => { const [c, i] = b.dataset.delp.split(':'); if (confirm('Delete product?')) { D.categories[c].products.splice(i, 1); commit(); admin(); } });
   p.querySelectorAll('[data-delsec]').forEach(b => b.onclick = () => { if (confirm('Delete this whole section and its products?')) { D.categories.splice(+b.dataset.delsec, 1); commit(); admin(); } });
