@@ -67,6 +67,10 @@ ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS update_sent_at TIMESTAMP
 ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS ready_sent_at TIMESTAMPTZ;
 ALTER TABLE dena_settings ADD COLUMN IF NOT EXISTS driver_token TEXT;
 ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS needs_stand BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS email_error TEXT;
+ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS canceled_by TEXT;
+ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS no_email BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE dena_registrations SET no_email = TRUE WHERE email_status = 'not sent (added by admin)' AND NOT no_email;
 CREATE UNIQUE INDEX IF NOT EXISTS dena_active_email ON dena_registrations (email_norm) WHERE reservation_status = 'active';
 CREATE UNIQUE INDEX IF NOT EXISTS dena_active_phone ON dena_registrations (phone_norm) WHERE reservation_status = 'active';
 CREATE UNIQUE INDEX IF NOT EXISTS dena_active_address ON dena_registrations (address_norm) WHERE reservation_status = 'active' AND address_norm IS NOT NULL;
@@ -81,6 +85,10 @@ CREATE TABLE IF NOT EXISTS dena_audit (
   inventory_after INT,
   details TEXT
 );
+UPDATE dena_registrations g SET canceled_by = a.actor FROM dena_audit a
+  WHERE g.reservation_status = 'canceled' AND g.canceled_by IS NULL AND a.action = 'cancel' AND a.registration_id = g.id;
+UPDATE dena_registrations g SET canceled_by = a.actor FROM dena_audit a
+  WHERE g.reservation_status = 'canceled' AND g.canceled_by IS NULL AND a.action = 'replace' AND a.details LIKE '#' || g.id || ' %';
 
 -- Website inquiries: availability questions, special orders, custom quotes and contact messages
 CREATE TABLE IF NOT EXISTS wf_inquiries (

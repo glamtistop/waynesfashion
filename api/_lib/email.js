@@ -73,7 +73,7 @@ function reservationUpdate(r) {
 
 /* "Your tree is ready for pickup" — sent from the admin page to the people you select */
 /* Text-back line for the "ready for pickup" email: 1 = needs a stand, 2 = doesn't, plus arrival time. */
-const REPLY_PHONE = '213-936-1893', REPLY_SMS = '+12139361893';
+const REPLY_PHONE = '310-936-1893', REPLY_SMS = '+13109361893';
 const smsLink = body => `sms:${REPLY_SMS}?&body=${encodeURIComponent(body)}`;
 function standReply(r) {
   const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;

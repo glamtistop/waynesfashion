@@ -70,9 +70,9 @@
       ['Pickup requests', s.pickupRequests], ['Delivery requests', s.deliveryRequests], ['Completed pickups', s.completedPickups], ['Completed deliveries', s.completedDeliveries],
       ['Custom ornament recipients selected', `${s.ornamentsSelected} of ${s.ornamentLimit}`]
     ];
-    if (s.canceled) tiles.push(['Canceled reservations', s.canceled]);
-    if (s.emailFailures) tiles.push(['Confirmation emails failed', s.emailFailures, 'warn']);
-    $('stats').innerHTML = tiles.map(([l, n, c]) => `<div class="stat ${c || ''}"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('');
+    if (s.canceled) tiles.push(['Canceled reservations — tap to see who', s.canceled, 'tap', 'canceled']);
+    if (s.emailFailures) tiles.push(['Confirmation emails failed — tap to see who', s.emailFailures, 'warn tap', 'failed']);
+    $('stats').innerHTML = tiles.map(([l, n, c, k]) => `<div class="stat ${c || ''}" ${k ? `data-show="${k}" role="button" tabindex="0"` : ''}><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('');
     $('openPill').textContent = st.open ? 'OPEN' : 'CLOSED'; $('openPill').className = 'pill ' + (st.open ? 'open' : 'closed');
     $('openWhy').textContent = st.open ? '' : (!st.registrationOpen ? '(closed manually)' : '(all trees claimed)');
     $('toggleOpen').textContent = st.registrationOpen ? 'Close registration manually' : 'Reopen registration';
@@ -87,12 +87,14 @@
   }
 
   function filtered() {
-    const q = $('q').value.trim().toLowerCase(), m = $('fMethod').value, rs = $('fRes').value, f = $('fFul').value, o = $('fOrn').value;
+    const q = $('q').value.trim().toLowerCase(), m = $('fMethod').value, rs = $('fRes').value, f = $('fFul').value, o = $('fOrn').value, em = $('fEm').value;
     const qd = q.replace(/\D/g, '');
     return data.registrations.filter(r => {
       if (m && r.method !== m) return false;
       if (rs && r.reservation_status !== rs) return false;
       if (f && r.fulfillment_status !== f) return false;
+      if (em === 'failed' && !(r.email_status === 'failed' && !r.no_email)) return false;
+      if (em === 'never' && !r.no_email) return false;
       if (o === 'yes' && !r.ornament_selected) return false;
       if (o === 'no' && r.ornament_selected) return false;
       if (!q) return true;
@@ -115,7 +117,7 @@
     selBar();
     $('rows').innerHTML = list.length ? list.map(r => `<tr data-id="${r.id}" class="${r.reservation_status === 'canceled' ? 'cx' : ''}${selected.has(r.id) ? ' sel' : ''}" tabindex="0">
       <td class="selc" onclick="event.stopPropagation()">${canReady(r) ? `<input type="checkbox" data-sel="${r.id}" ${selected.has(r.id) ? 'checked' : ''} aria-label="Select ${esc(r.first_name + ' ' + r.last_name)}">` : ''}</td>
-      <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b>${r.ready_sent_at ? `<br><span class="rdy" title="Ready-for-pickup email sent ${esc(fmtDate(r.ready_sent_at))}">✉ Ready email sent ${esc(fmtDate(r.ready_sent_at))}</span>` : ''}</td>
+      <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b>${r.no_email ? '<br><span class="nomail">📵 Never email</span>' : r.email_status === 'failed' ? `<br><span class="efail" title="${esc(r.email_error || '')}">⚠ Email failed to ${esc(r.email)}</span>` : ''}${r.ready_sent_at ? `<br><span class="rdy" title="Ready-for-pickup email sent ${esc(fmtDate(r.ready_sent_at))}">✉ Ready email sent ${esc(fmtDate(r.ready_sent_at))}</span>` : ''}</td>
       <td class="nw">${pickedCell(r)}</td>
       <td class="nw"><b>${r.id}</b><br><span class="muted">${esc(r.confirmation)}</span></td>
       <td class="nw">${esc(fmtDate(r.created_at))}</td>
@@ -124,15 +126,21 @@
       <td>${esc(r.zip)}</td>
       <td>${r.method === 'delivery' ? '🚚 Delivery' + (r.needs_stand ? '<br><b class="stand">+ Stand $10</b>' : '') : '🎄 Pickup'}</td>
       <td>${r.method === 'delivery' ? `<a href="${esc(mapUrl(r))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${esc(addr(r))}</a>${r.distance_miles != null ? ` <span class="muted">(${esc(r.distance_miles)} mi)</span>` : ''}${r.address_verified === false ? ' <span class="pill closed" title="Could not be verified automatically">verify</span>' : ''}` : ''}</td>
-      <td><span class="pill ${r.reservation_status === 'active' ? 's-reserved' : 's-canceled'}">${r.reservation_status === 'active' ? 'Reserved' : 'Canceled'}</span>${r.contacted_at ? '<br><span class="muted" style="font-size:.8rem">contacted</span>' : ''}</td>
+      <td><span class="pill ${r.reservation_status === 'active' ? 's-reserved' : 's-canceled'}">${r.reservation_status === 'active' ? 'Reserved' : 'Canceled'}</span>${r.reservation_status === 'canceled' ? `<br><span class="muted" style="font-size:.8rem">by ${esc(r.canceled_by || 'unknown')}</span>` : ''}${r.contacted_at ? '<br><span class="muted" style="font-size:.8rem">contacted</span>' : ''}</td>
       <td><span class="pill f-${esc(r.fulfillment_status)}">${esc(FUL[r.fulfillment_status])}</span>${r.delivery_scheduled_for ? `<br><span class="muted" style="font-size:.8rem">${esc(r.delivery_scheduled_for)}</span>` : ''}</td>
       <td>${r.ornament_selected ? `<span class="pill o-yes">✨ ${esc(ORN[r.ornament_status])}</span>` : ''}</td>
       <td style="max-width:220px">${esc((r.notes || '').slice(0, 120))}</td></tr>`).join('') : '<tr><td colspan="14" class="muted" style="padding:18px">No registrations match.</td></tr>';
   }
-  ['q', 'fMethod', 'fRes', 'fFul', 'fOrn'].forEach(id => $(id).addEventListener('input', renderRows));
+  $('stats').addEventListener('click', e => {
+    const t = e.target.closest('[data-show]'); if (!t) return;
+    $('q').value = ''; $('fMethod').value = ''; $('fFul').value = ''; $('fOrn').value = '';
+    if (t.dataset.show === 'canceled') { $('fRes').value = 'canceled'; $('fEm').value = ''; } else { $('fRes').value = 'active'; $('fEm').value = 'failed'; }
+    renderRows(); $('rows').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  ['q', 'fMethod', 'fRes', 'fFul', 'fOrn', 'fEm'].forEach(id => $(id).addEventListener('input', renderRows));
 
   /* ---------- Select names → "your tree is ready for pickup" email ---------- */
-  function canReady(r) { return r.reservation_status === 'active' && r.method === 'pickup'; }
+  function canReady(r) { return r.reservation_status === 'active' && r.method === 'pickup' && !r.no_email; }
   function selBar() {
     const valid = new Set(data.registrations.filter(canReady).map(r => r.id));
     [...selected].forEach(id => { if (!valid.has(id)) selected.delete(id); });
@@ -249,8 +257,11 @@
         <span class="pill f-${esc(r.fulfillment_status)}">${esc(FUL[r.fulfillment_status])}</span>
         ${del && r.needs_stand ? '<span class="pill stand">🎄 Stand +$10 (collect on delivery)</span>' : ''}
         ${r.ornament_selected ? `<span class="pill o-yes">✨ Ornament: ${esc(ORN[r.ornament_status])}</span>` : ''}
-        <span class="muted" style="font-size:.85rem">Registered ${esc(fmtDate(r.created_at))} · email: ${esc(r.email_status)}</span>
+        <span class="muted" style="font-size:.85rem">Registered ${esc(fmtDate(r.created_at))}</span>
       </div>
+      <div class="sec" style="padding-top:0"><b>Confirmation email:</b> ${r.no_email ? '📵 never email this customer' : r.email_status === 'sent' ? `✅ sent to ${esc(r.email)}` : r.email_status === 'failed'
+        ? `<span style="color:var(--err)">⚠ failed — to ${esc(r.email)}${r.email_error ? `<br><span class="muted">Reason: ${esc(r.email_error)}</span>` : ''}</span>` : `${esc(r.email_status)} (${esc(r.email)})`}
+        <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="xNoEmail" ${r.no_email ? 'checked' : ''}> Never send emails to this customer (skipped by every email button)</label></div>
       <div class="row" style="margin:0 0 12px">
         <a class="btn sm" href="${esc(tel(r.phone))}">📞 Call ${esc(r.phone)}</a>
         <a class="btn sm" href="sms:${esc(String(r.phone).replace(/[^\d+]/g, ''))}">💬 Text</a>
@@ -258,7 +269,7 @@
         ${del ? `<a class="btn sm" href="${esc(mapUrl(r))}" target="_blank" rel="noopener noreferrer">🗺️ Open address in Maps</a>` : ''}
         <button class="btn sm" id="xResend" type="button">Resend confirmation email</button>
       </div>
-      ${!active ? `<div class="sec danger"><b>Canceled</b> ${esc(fmtDate(r.canceled_at))}${r.cancel_reason ? ' — ' + esc(r.cancel_reason) : ''}<div style="margin-top:8px"><button class="btn p sm" id="xRestore" type="button">Restore reservation (uses 1 tree)</button></div></div>` : ''}
+      ${!active ? `<div class="sec danger"><b>Canceled</b> ${esc(fmtDate(r.canceled_at))} by <b>${esc(r.canceled_by || 'unknown')}</b>${r.cancel_reason ? ' — ' + esc(r.cancel_reason) : ''}<div style="margin-top:8px"><button class="btn p sm" id="xRestore" type="button">Restore reservation (uses 1 tree)</button></div></div>` : ''}
       ${active ? `<div class="sec"><h3>Fulfillment</h3>
         <div class="row">${statuses.map(s => `<button type="button" class="btn sm ${r.fulfillment_status === s ? 'p' : ''}" data-ful="${s}">${FUL[s]}</button>`).join('')}</div>
         ${del ? `<div class="row" style="margin-top:10px"><div style="flex:1 1 240px"><label class="lb" for="xSched">Delivery date &amp; time</label><input type="text" id="xSched" value="${esc(r.delivery_scheduled_for || '')}" placeholder="e.g. Tue Dec 15, 2–4 PM" style="width:100%"></div>
@@ -321,6 +332,7 @@
       if (!confirm(`Move this tree from #${r.id} ${r.first_name} ${r.last_name} to ${nf.firstName} ${nf.lastName}?\n#${r.id} will be marked TEST. No emails will be sent.`)) return;
       api('replace', { id, fields: nf }).then(j => { toast(`✅ Changes saved — ${j.registration.first_name} ${j.registration.last_name} added as #${j.registration.id} (pickup). #${r.id} marked TEST. No emails sent.`); $('dlg').close(); return load(); }).catch(err => toast(err.message, true));
     };
+    q('#xNoEmail').onchange = e => act('no_email', { id, on: e.target.checked }, e.target.checked ? `${r.first_name} ${r.last_name} will never be emailed` : 'Emails allowed again').catch(() => {});
     if (q('#xCancel')) q('#xCancel').onclick = () => { if (confirm(`Cancel reservation ${r.confirmation} for ${r.first_name} ${r.last_name}? The tree returns to inventory.`)) act('cancel', { id, reason: q('#xReason').value }, 'Reservation canceled — 1 tree returned to inventory').catch(() => {}); };
     q('#xDelete').onclick = () => {
       const t = prompt(`Permanently delete ${r.first_name} ${r.last_name} (${r.confirmation})?\nUse this only for test or junk entries — it can't be undone.\n\nType ${r.confirmation} to confirm:`);

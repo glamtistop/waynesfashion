@@ -48,6 +48,7 @@ module.exports = async (req, res) => {
     switch (a) {
       case 'me': out = { ok: true, name: actor }; break;
       case 'list': out = await S.adminList(); break;
+      case 'no_email': out = await S.adminNoEmail(id, !!b.on, actor); break;
       case 'replace': out = await S.adminReplace(id, b.fields || {}, actor); break;
       case 'update': out = await S.adminUpdate(id, b.fields || {}, actor); break;
       case 'fulfillment': out = await S.adminSetFulfillment(id, b.status, actor, b.scheduledFor); break;
