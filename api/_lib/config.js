@@ -27,6 +27,8 @@ function config() {
     emailFrom: env('EMAIL_FROM', "Christmas in DENA <trees@mail.waynesfashion.com>"),
     replyTo: env('EMAIL_REPLY_TO', 'orders@waynesfashion.com'),
     adminNotify: withDefaults(env('ADMIN_NOTIFY_EMAIL'), env('DENA_NOTIFY_DEFAULTS') === '0' ? [] : DENA_NOTIFY),
+    /* new tree reservations (order details only) also go to these */
+    orderNotify: withDefaults(env('ORDER_NOTIFY_EMAIL'), env('DENA_NOTIFY_DEFAULTS') === '0' ? [] : ORDER_NOTIFY),
     /* website inquiries (availability, special orders, quotes, contact messages) */
     inquiryNotify: withDefaults(env('INQUIRY_NOTIFY_EMAIL'), ['nelsonfashionfactory@gmail.com']),
     quoteNotify: list(env('QUOTE_NOTIFY_EMAIL', 'printqueen3d@gmail.com')),
@@ -50,6 +52,8 @@ function withDefaults(v, req) {
 }
 /* My TRIBE Rise "Christmas in DENA" alerts always go to both partners */
 const DENA_NOTIFY = ['nelsonfashionfactory@gmail.com', 'Peace@mytriberise.com'];
+/* New reservation (order information) emails also go to these */
+const ORDER_NOTIFY = ['nelsonfashionfactory@gmail.com', 'heavenly@mytribe.org', 'printqueen3d@gmail.com'];
 
 /* Vercel's Neon / Postgres integrations name the variable differently depending on how they were connected
    (DATABASE_URL, POSTGRES_URL, or a custom prefix like STORAGE_DATABASE_URL). Accept any of them. */

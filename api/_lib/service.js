@@ -142,7 +142,7 @@ async function register(body, ctx = {}) {
   const r = result.row;
   const [cust] = await Promise.allSettled([
     mail.send(r.email, mail.customerConfirmation(r)),
-    mail.sendAdmin(mail.adminNewRegistration(r, result.remaining)),
+    mail.sendOrder(mail.adminNewRegistration(r, result.remaining)),
     sendInventoryNotices(result.notices)
   ]);
   const emailStatus = cust.status === 'fulfilled' ? cust.value.status : 'failed';

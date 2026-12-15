@@ -162,5 +162,7 @@ async function send(to, msg) {
   finally { clearTimeout(t); }
 }
 const sendAdmin = msg => send(config().adminNotify, msg);
+/* new reservations: admin alert list plus the order-information recipients (no duplicates) */
+const sendOrder = msg => { const c = config(), seen = new Set(); return send([...c.adminNotify, ...c.orderNotify].filter(e => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())), msg); };
 
-module.exports = { customerConfirmation, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminOrnamentsFull, send, sendAdmin, fullAddress, mapsLink };
+module.exports = { customerConfirmation, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminOrnamentsFull, send, sendAdmin, sendOrder, fullAddress, mapsLink };
