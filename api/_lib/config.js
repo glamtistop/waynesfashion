@@ -7,7 +7,7 @@ const EVENT = {
   pickupLat: 34.185433, // US Census geocoder match for 2308 N Lincoln Ave, Altadena, CA 91001
   pickupLng: -118.159631,
   deliveryRadiusMiles: 5,
-  pickupDates: 'Monday, December 14 – Thursday, December 17, 2026',
+  pickupDates: 'Tuesday, December 15 – Friday, December 18, 2026',
   pickupHours: '10 AM – 5 PM',
   phone: '626-360-9820',
   siteUrl: 'https://waynesfashion.com',
@@ -27,6 +27,8 @@ function config() {
     emailFrom: env('EMAIL_FROM', "Christmas in DENA <trees@mail.waynesfashion.com>"),
     replyTo: env('EMAIL_REPLY_TO', 'orders@waynesfashion.com'),
     adminNotify: withDefaults(env('ADMIN_NOTIFY_EMAIL'), env('DENA_NOTIFY_DEFAULTS') === '0' ? [] : DENA_NOTIFY),
+    /* new tree reservations (order details only) also go to these */
+    orderNotify: withDefaults(env('ORDER_NOTIFY_EMAIL'), env('DENA_NOTIFY_DEFAULTS') === '0' ? [] : ORDER_NOTIFY),
     /* website inquiries (availability, special orders, quotes, contact messages) */
     inquiryNotify: withDefaults(env('INQUIRY_NOTIFY_EMAIL'), ['nelsonfashionfactory@gmail.com']),
     quoteNotify: list(env('QUOTE_NOTIFY_EMAIL', 'printqueen3d@gmail.com')),
@@ -49,7 +51,9 @@ function withDefaults(v, req) {
   return out;
 }
 /* My TRIBE Rise "Christmas in DENA" alerts always go to both partners */
-const DENA_NOTIFY = ['nelsonfashionfactory@gmail.com', 'Peace@mytriberise.com'];
+const DENA_NOTIFY = ['nelsonfashionfactory@gmail.com', 'heavenly@mytriberise.org'];
+/* New reservation (order information) emails also go to these */
+const ORDER_NOTIFY = ['nelsonfashionfactory@gmail.com', 'heavenly@mytriberise.org', 'printqueen3d@gmail.com'];
 
 /* Vercel's Neon / Postgres integrations name the variable differently depending on how they were connected
    (DATABASE_URL, POSTGRES_URL, or a custom prefix like STORAGE_DATABASE_URL). Accept any of them. */

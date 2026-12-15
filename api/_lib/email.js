@@ -78,7 +78,7 @@ ${details}
   One Christmas tree per household. Please keep this email — show your confirmation number when you arrive.
   Questions? Call <a href="tel:6263609820" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you registered at waynesfashion.com/trees. We will only contact you about your Christmas tree reservation — you have not been added to any marketing list.
-</td></tr>`, { preheader: `Confirmation ${r.confirmation} — ${pickup ? 'pickup Dec 14–17, 10 AM–5 PM' : 'we will contact you to schedule delivery'}` });
+</td></tr>`, { preheader: `Confirmation ${r.confirmation} — ${pickup ? 'pickup Dec 15–18, 10 AM–5 PM' : 'we will contact you to schedule delivery'}` });
   const text = [
     'YOUR CHRISTMAS TREE HAS BEEN RESERVED!', '',
     'Thank you for registering for Christmas in DENA. We look forward to helping make your holiday season special!', '',
@@ -162,5 +162,7 @@ async function send(to, msg) {
   finally { clearTimeout(t); }
 }
 const sendAdmin = msg => send(config().adminNotify, msg);
+/* new reservations: admin alert list plus the order-information recipients (no duplicates) */
+const sendOrder = msg => { const c = config(), seen = new Set(); return send([...c.adminNotify, ...c.orderNotify].filter(e => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())), msg); };
 
-module.exports = { customerConfirmation, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminOrnamentsFull, send, sendAdmin, fullAddress, mapsLink };
+module.exports = { customerConfirmation, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminOrnamentsFull, send, sendAdmin, sendOrder, fullAddress, mapsLink };
