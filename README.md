@@ -69,8 +69,8 @@ Every department page has **Inquire About Availability**, **Request a Quote** or
 | `INQUIRY_EMAIL_FROM` | `Wayne's Fashion <inquiries@mail.waynesfashion.com>` | Sender (domain must be verified in Resend) |
 | `CRON_SECRET` | — | Enables the daily `/api/inquiries/retry` cron that re-sends failed alerts |
 
-Christmas in DENA alerts always include `nelsonfashionfactory@gmail.com` and `Peace@mytriberise.com` on top of `ADMIN_NOTIFY_EMAIL`.
-New reservation emails (order information only) also go to `heavenly@mytribe.org` and `printqueen3d@gmail.com` (add more with `ORDER_NOTIFY_EMAIL`).
+Christmas in DENA alerts always include `nelsonfashionfactory@gmail.com` and `heavenly@mytriberise.org` on top of `ADMIN_NOTIFY_EMAIL`.
+New reservation emails (order information) also go to `printqueen3d@gmail.com` (add more with `ORDER_NOTIFY_EMAIL`).
 Failed alerts are retried with back-off (on new submissions, when the dashboard loads, and by the daily cron); the dashboard shows a red banner with a **Retry** button. If the database is unreachable the browser falls back to FormSubmit so a request is never lost.
 
 Department content (descriptions, sections, FAQs, how-to-buy mode) is edited in `/admin/` → **Sections & Products** → **Page content**. `build.js` pre-renders every department with full text, BreadcrumbList / Service / CollectionPage / FAQPage structured data, and Product/Offer data for the Print Queen catalog (real prices only).

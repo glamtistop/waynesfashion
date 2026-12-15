@@ -51,9 +51,9 @@ function withDefaults(v, req) {
   return out;
 }
 /* My TRIBE Rise "Christmas in DENA" alerts always go to both partners */
-const DENA_NOTIFY = ['nelsonfashionfactory@gmail.com', 'Peace@mytriberise.com'];
+const DENA_NOTIFY = ['nelsonfashionfactory@gmail.com', 'heavenly@mytriberise.org'];
 /* New reservation (order information) emails also go to these */
-const ORDER_NOTIFY = ['nelsonfashionfactory@gmail.com', 'heavenly@mytribe.org', 'printqueen3d@gmail.com'];
+const ORDER_NOTIFY = ['nelsonfashionfactory@gmail.com', 'heavenly@mytriberise.org', 'printqueen3d@gmail.com'];
 
 /* Vercel's Neon / Postgres integrations name the variable differently depending on how they were connected
    (DATABASE_URL, POSTGRES_URL, or a custom prefix like STORAGE_DATABASE_URL). Accept any of them. */
