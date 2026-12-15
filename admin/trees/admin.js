@@ -14,7 +14,13 @@
   const tel = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 
   let msgT;
-  function toast(t, isErr) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (isErr ? ' e' : ''); m.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { m.hidden = true; }, isErr ? 6000 : 2800); }
+  function toast(t, isErr, ok) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (isErr ? ' e' : ok ? ' ok' : ''); m.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { m.hidden = true; }, isErr || ok ? 6000 : 2800); }
+  /* message after saving a fulfillment change; pickups/deliveries email the admins automatically */
+  function savedMsg(r, status, j) {
+    const name = `${r.first_name} ${r.last_name}`, done = status === 'picked_up' || status === 'delivered';
+    const mail = !done ? '' : j.email === 'sent' ? ' Admins emailed.' : j.email ? ' (Admin email could not be sent.)' : '';
+    toast(`✅ Changes saved — ${name}: ${FUL[status]}.${mail}`, false, true);
+  }
 
   async function api(action, body = {}) {
     let r, j = {};
@@ -133,7 +139,7 @@
     cb.disabled = true;
     try {
       const j = await api('fulfillment', { id: r.id, status });
-      toast(cb.checked ? `${name} marked ${word}${j.email === 'sent' ? ' — admins emailed' : j.email && j.email !== 'sent' ? ' (admin email not sent)' : ''}` : `${name} marked not ${word}`);
+      savedMsg(r, status, j);
       await load();
     } catch (er) { cb.checked = !cb.checked; cb.disabled = false; toast(er.message, true); }
   });
@@ -221,7 +227,9 @@
     D.querySelectorAll('[data-ful]').forEach(b => b.onclick = () => {
       const s = b.dataset.ful;
       if (s === 'delivery_scheduled' && !q('#xSched').value.trim()) { toast('Enter the delivery date & time first.', true); return q('#xSched').focus(); }
-      act('fulfillment', { id, status: s, scheduledFor: q('#xSched') ? q('#xSched').value : undefined }, 'Status updated: ' + FUL[s]).catch(() => {});
+      if ((s === 'picked_up' || s === 'delivered') && r.fulfillment_status !== s && !confirm(`Mark ${r.first_name} ${r.last_name} as ${FUL[s].toLowerCase()}?\nAn email will be sent to the admins.`)) return;
+      api('fulfillment', { id, status: s, scheduledFor: q('#xSched') ? q('#xSched').value : undefined })
+        .then(j => { savedMsg(r, s, j); return load(); }).catch(e => toast(e.message, true));
     });
     if (q('#xSchedBtn')) q('#xSchedBtn').onclick = () => act('fulfillment', { id, status: 'delivery_scheduled', scheduledFor: q('#xSched').value }, 'Delivery scheduled').catch(() => {});
     if (q('#xContacted')) q('#xContacted').onchange = e => act('contacted', { id, contacted: e.target.checked }, e.target.checked ? 'Marked as contacted' : 'Contacted mark removed').catch(() => {});
