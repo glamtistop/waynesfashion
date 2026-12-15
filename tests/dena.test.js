@@ -339,6 +339,35 @@ test('selected people get the "ready for pickup" email; deliveries/canceled are 
   assert.ok(after.audit.some(x => x.action === 'ready_email' && x.details.includes(a.confirmation)));
 });
 
+test('delivery driver link: read-only data, CSV, mark delivered; bad/old links refused', async () => {
+  const bad = await fetch(BASE + '/api/trees/driver?k=nope-nope-nope-nope'); assert.equal(bad.status, 403);
+  const tok = (await admin('driver_link', {})).body.token; assert.ok(tok && tok.length >= 20);
+  assert.equal((await admin('driver_link', {})).body.token, tok, 'same link until regenerated');
+  const d = await (await fetch(BASE + '/api/trees/driver?k=' + tok)).json();
+  assert.ok(d.stats.totalInventory > 0 && 'completedPickups' in d.stats && 'deliveryRequests' in d.stats);
+  assert.ok(d.registrations.length > 0);
+  assert.ok(d.registrations.every(r => !('email' in r) && !('notes' in r)), 'driver never sees emails or notes');
+  const del = d.registrations.find(r => r.method === 'delivery' && r.status !== 'delivered');
+  assert.ok(del && del.address && del.phone && del.name);
+  const before = sent.length;
+  const m = await post('/api/trees/driver', { k: tok, action: 'delivered', id: del.id });
+  assert.equal(m.status, 200); assert.equal(m.body.status, 'delivered');
+  const em = await emailsWhere(e => /Tree delivered/.test(e.subject) && e.subject.includes(del.confirmation));
+  assert.ok(em.length >= 1 && sent.length > before, 'admins emailed');
+  const pick = d.registrations.find(r => r.method === 'pickup');
+  assert.equal((await post('/api/trees/driver', { k: tok, action: 'delivered', id: pick.id })).status, 422, 'cannot touch pickups');
+  assert.equal((await post('/api/trees/driver', { k: tok, action: 'cancel', id: del.id })).status, 400, 'no other actions');
+  const csv = await (await fetch(BASE + '/api/trees/driver?k=' + tok + '&csv=1')).text();
+  assert.match(csv.split('\r\n')[0], /^Full Name,Phone,ZIP$/);
+  assert.ok(!/@/.test(csv), 'no emails in driver spreadsheet');
+  const pv = await (await fetch(BASE + '/api/trees/driver?k=' + tok + '&preview=ready')).text();
+  assert.match(pv, /READY FOR PICKUP/);
+  const tok2 = (await admin('driver_link', { regenerate: true })).body.token;
+  assert.notEqual(tok2, tok);
+  assert.equal((await fetch(BASE + '/api/trees/driver?k=' + tok)).status, 403, 'old link stops working');
+  assert.equal((await post('/api/trees/driver', { k: tok, action: 'delivered', id: del.id, undo: true })).status, 403);
+});
+
 test('delete one test registration frees its tree', async () => {
   const r = (await reg({ firstName: 'Nandi', lastName: 'Testcase' })).body.registration;
   const before = (await admin('list')).body;

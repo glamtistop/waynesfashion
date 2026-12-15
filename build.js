@@ -44,7 +44,7 @@ for (const p of all) {
 fs.writeFileSync(path.join(__dirname, '404.html'), render({ path: '/', title: "Page not found | Wayne's Fashion", desc: '', h1: 'Page not found', noindex: true }));
 const urls = [...all.filter(p => !p.noindex).map(p => p.path), '/trees', '/swift-brew'];
 fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(p => `  <url><loc>${DOMAIN}${p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
-fs.writeFileSync(path.join(__dirname, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /cart/\nDisallow: /checkout/\nDisallow: /order/\n\nSitemap: ${DOMAIN}/sitemap.xml\n`);
+fs.writeFileSync(path.join(__dirname, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /delivery/\nDisallow: /api/\nDisallow: /cart/\nDisallow: /checkout/\nDisallow: /order/\n\nSitemap: ${DOMAIN}/sitemap.xml\n`);
 console.log('Built', all.length, 'pages');
 
 /* On Vercel, refresh the saved copy of Print Queen 3D's catalog (used if printqueen3d.com is slow). Never fails the build. */

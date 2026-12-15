@@ -48,7 +48,7 @@
   $('logoutBtn').onclick = async () => { try { await api('logout'); } catch {} location.reload(); };
 
   async function start() {
-    try { const me = await api('me'); $('who').textContent = 'Signed in as ' + me.name; $('loginView').hidden = true; $('appView').hidden = false; await load(); }
+    try { const me = await api('me'); $('who').textContent = 'Signed in as ' + me.name; $('loginView').hidden = true; $('appView').hidden = false; await load(); driverLink(false); }
     catch (e) { if (!$('loginView').hidden) return; showLogin(); if (!/sign in/i.test(e.message)) $('loginErr').textContent = e.message; }
   }
 
@@ -219,6 +219,19 @@
   }
   $('updSend').onclick = () => sendUpdate(false);
   $('updAll').onclick = () => sendUpdate(true);
+  /* ---------- Delivery driver link ---------- */
+  let drvUrl = '';
+  async function driverLink(regenerate) {
+    try {
+      const j = await api('driver_link', { regenerate });
+      drvUrl = location.origin + '/delivery/#' + j.token;
+      $('drvLink').value = drvUrl; $('drvOpen').href = drvUrl;
+      if (regenerate) toast('New driver link made — send it to your driver. The old link no longer works.', false, true);
+    } catch (e) { toast(e.message, true); }
+  }
+  $('drvCopy').onclick = async () => { try { await navigator.clipboard.writeText(drvUrl); toast('Driver link copied'); } catch { $('drvLink').select(); prompt('Copy this link:', drvUrl); } };
+  $('drvShare').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Christmas in DENA — Deliveries', text: 'Delivery list (tap Refresh for new orders):', url: drvUrl }); } catch {} } else $('drvCopy').click(); };
+  $('drvNew').onclick = () => { if (confirm('Make a new driver link? The current link will stop working right away.')) driverLink(true); };
   $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(LINK); toast('Copied ' + LINK); } catch { prompt('Copy this link:', LINK); } };
   $('shareLink').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Christmas in DENA — Free Christmas Trees', url: LINK }); } catch {} } else $('copyLink').click(); };
 
