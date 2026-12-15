@@ -146,13 +146,19 @@ if (typeof document === 'undefined') { if (typeof module !== 'undefined' && modu
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const telHref = p => 'tel:' + String(p).replace(/[^\d+]/g, '');
+/* Live prices from printqueen3d.com; if that takes more than 2.5s, show the saved copy so the page never hangs. */
 let catalogP = null;
 function catalog() {
-  if (!catalogP) catalogP = fetch('/api/pq/catalog').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .catch(() => fetch('/pq-catalog.json', { cache: 'no-cache' }).then(r => r.json()))
-    .catch(e => { catalogP = null; throw e; });
+  if (catalogP) return catalogP;
+  const json = r => { if (!r.ok) throw new Error(r.status); return r.json(); };
+  const live = fetch('/api/pq/catalog').then(json);
+  const saved = () => fetch('/pq-catalog.json').then(json);
+  const slow = new Promise(res => setTimeout(res, 2500)).then(saved);
+  catalogP = Promise.any([live, slow]).catch(() => saved()).catch(e => { catalogP = null; throw e; });
   return catalogP;
 }
+/* start loading right away on pages that need it (in parallel with the rest of the site) */
+if (/^\/(custom-uv-3d-prints|christmas-trees\/order)/.test(location.pathname)) catalog().catch(() => {});
 
 /* Photos from printqueen3d.com: small WebP copies first, original as fallback. */
 function img(url, alt, cls, eager) {

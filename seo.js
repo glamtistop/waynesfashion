@@ -140,7 +140,7 @@
       ['Order Online', 'Ready-made custom prints with prices, plus Christmas trees and seasonal items.', cats.filter(c => c.mode === 'online' || c.mode === 'seasonal')]
     ];
     return `<div class="shop-head"><p class="xm-kicker">Shop ${esc(D.site.name)}</p><h1>${esc(I.shopTitle || 'Everything We Offer')}</h1>
-    <p>${esc(I.shopIntro || '')}</p><a class="btn" href="/request-an-item/?type=special-order">Request an Item</a></div>
+    <p>${esc(I.shopIntro || '')}</p>${D.site.heroText ? `<p class="note">${esc(D.site.heroText)}</p>` : ''}<a class="btn" href="/request-an-item/?type=special-order">Request an Item</a></div>
     ${groups.filter(g => g[2].length).map(([h, p, list]) => `<section class="shop-group"><h2 class="shop-group-h">${esc(h)}</h2><p class="note">${esc(p)}</p><div class="dgrid">${list.map(deptCard).join('')}</div></section>`).join('')}`;
   }
   function homeDepts(D) {
@@ -150,7 +150,7 @@
   function staticHTML(D, page) {
     if (page.kind === 'category') return categoryHTML(D.categories.find(c => c.id === page.cat), D);
     if (page.kind === 'shop') return shopHTML(D);
-    if (page.kind === 'home') return `<h1>${esc(page.h1)}</h1><p>${esc(D.site.heroText)}</p>${homeDepts(D)}`;
+    if (page.kind === 'home') return `<h1>${esc(page.h1)}</h1><p>${esc(D.site.slogan)} — ${esc(D.site.tagline)}</p><p><a href="/christmas-trees/">Order a Christmas Tree</a> · <a href="/shop/">Shop All Departments</a></p>`;
     if (page.kind === 'trees') return `<h1>${esc(page.h1)}</h1><p>${esc(page.desc)}</p><p>${esc(D.trees.intro || '')}</p>` +
       (D.trees.types || []).map(t => `<h2>${esc(t.name)}</h2><p>${esc(t.description)}</p>`).join('');
     return `<h1>${esc(page.h1)}</h1><p>${esc(page.desc)}</p>`;
