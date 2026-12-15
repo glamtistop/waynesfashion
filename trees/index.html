@@ -137,6 +137,7 @@ fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
 .busy .spin{display:inline-block}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.got{background:#fff;color:#7d0a0c;border:3px solid #d8b24a;border-radius:14px;padding:14px 16px;margin:14px 0 0;font-size:1.08rem;line-height:1.45}
 .alert{border-radius:14px;padding:14px 16px;margin:0 0 16px;font-weight:600;line-height:1.45}
 .alert:empty{display:none}
 .alert.e{background:#fdecea;color:#7a1a14;border:2px solid #f3b6ae}
@@ -363,6 +364,7 @@ fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
           <svg class="check" viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="27" fill="#fff"/><path d="M17 30l8 8 16-17" stroke="#0f4d2a" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <h2 tabindex="-1" id="doneTitle">YOUR CHRISTMAS TREE HAS BEEN RESERVED!</h2>
           <p>Thank you for registering for Christmas in DENA. We look forward to helping make your holiday season special!</p>
+          <p class="got" id="dGot">✅ <b>We got your reservation!</b> We will email you when your tree is ready for pickup. Please wait for our email before coming to pick it up.</p>
         </div>
         <div class="panel-b">
           <div class="kv">
@@ -376,7 +378,7 @@ fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
             <p><b>Location:</b> 2308 N. Lincoln Ave., Altadena, CA 91001</p>
             <p><b>Dates:</b> Tuesday, December 15 – Friday, December 18, 2026</p>
             <p><b>Hours:</b> 10 AM – 5 PM</p>
-            <p><b>📣 We will contact you when your tree is available for pickup.</b> Please wait to hear from us before coming to pick it up.</p>
+            <p><b>📣 We will email you when your tree is ready for pickup.</b> Please wait for our email before coming to pick it up.</p>
             <a class="btn btn-green dir-link" href="https://www.google.com/maps/dir/?api=1&amp;destination=2308+N+Lincoln+Ave%2C+Altadena%2C+CA+91001" target="_blank" rel="noopener">📍 Get Directions</a>
           </div>
           <div class="note" id="dDelivery" hidden>

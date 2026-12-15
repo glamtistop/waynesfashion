@@ -38,13 +38,14 @@ ${inner}
 const row = (k, v) => `<tr><td style="padding:7px 10px;color:#666;font-size:14px;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:7px 10px;font-size:15px;font-weight:bold;">${v}</td></tr>`;
 
 const STAND_LINE = 'Tree stand requested: $10, paid upon delivery.';
-const PICKUP_CONTACT = 'We will contact you when your tree is available for pickup. Please wait to hear from us before coming to pick it up.';
+const PICKUP_CONTACT = 'We got your reservation! We will email you when your tree is ready for pickup. Please wait for our email before coming to pick it up.';
+const DELIVERY_CONTACT = 'We got your reservation! Our team will contact you to schedule your delivery date and time.';
 
 /* Update sent to everyone with a reservation (admin button): we'll contact you when your tree is ready */
 function reservationUpdate(r) {
   const pickup = r.method === 'pickup';
-  const subject = pickup ? `We'll contact you when your Christmas tree is ready for pickup — ${r.confirmation}` : `We'll contact you to schedule your Christmas tree delivery — ${r.confirmation}`;
-  const msg = pickup ? PICKUP_CONTACT : 'Our team will contact you directly to set up your delivery date and time based on our drivers’ schedule.';
+  const subject = pickup ? `We got your reservation — we'll email you when your Christmas tree is ready for pickup — ${r.confirmation}` : `We'll contact you to schedule your Christmas tree delivery — ${r.confirmation}`;
+  const msg = pickup ? PICKUP_CONTACT : DELIVERY_CONTACT;
   const html = shell(`
 <tr><td style="padding:22px 24px 6px;" align="center">
   <div style="font-family:Georgia,'Times New Roman',serif;font-size:23px;font-weight:bold;color:${GREEN};line-height:1.25;">🎄 Your Christmas tree is reserved</div>
@@ -160,6 +161,9 @@ function customerConfirmation(r) {
   <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Thank you for registering for Christmas in DENA. We look forward to helping make your holiday season special!</p>
 </td></tr>
 <tr><td style="padding:8px 24px;">
+  <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:16px;font-size:17px;line-height:1.5;font-weight:bold;color:${RED};">✅ ${esc(pickup ? PICKUP_CONTACT : DELIVERY_CONTACT)}</div>
+</td></tr>
+<tr><td style="padding:8px 24px;">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
     ${row('Name', esc(r.first_name + ' ' + r.last_name))}
     ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
@@ -179,6 +183,7 @@ ${details}
   const text = [
     'YOUR CHRISTMAS TREE HAS BEEN RESERVED!', '',
     'Thank you for registering for Christmas in DENA. We look forward to helping make your holiday season special!', '',
+    pickup ? PICKUP_CONTACT : DELIVERY_CONTACT, '',
     `Name: ${r.first_name} ${r.last_name}`, `Confirmation #: ${r.confirmation}`, 'Status: Reserved', `Method: ${methodLabel(r.method)}`, '',
     ...(pickup
       ? [`PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, '', PICKUP_CONTACT, `Directions: ${EVENT.directionsUrl}`]
@@ -286,4 +291,4 @@ async function sendBatch(items) {
 /* new reservations: admin alert list plus the order-information recipients (no duplicates) */
 const sendOrder = msg => { const c = config(), seen = new Set(); return send([...c.adminNotify, ...c.orderNotify].filter(e => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())), msg); };
 
-module.exports = { customerConfirmation, readyForPickup, reservationUpdate, PICKUP_CONTACT, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, sendBatch, fullAddress, mapsLink };
+module.exports = { customerConfirmation, readyForPickup, reservationUpdate, PICKUP_CONTACT, DELIVERY_CONTACT, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, sendBatch, fullAddress, mapsLink };

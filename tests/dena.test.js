@@ -326,7 +326,8 @@ test('confirmation says we will contact you; email-everyone update sends once pe
   const st0 = (await admin('list')).body.stats; await admin('inventory', { total: st0.totalInventory + 3, reason: 'test room' });
   const r = (await reg()).body.registration;
   const conf = await emailsWhere(e => e.subject && e.subject.includes(r.confirmation) && /reserved/i.test(e.subject));
-  assert.match(conf[0].text, /We will contact you when your tree is available for pickup/);
+  assert.match(conf[0].text, /We got your reservation! We will email you when your tree is ready for pickup/);
+  assert.match(conf[0].html, /We got your reservation!/);
   assert.ok((await admin('list')).body.registrations.find(x => x.confirmation === r.confirmation).update_sent_at, 'new confirmations count as updated');
   await sql("UPDATE dena_registrations SET update_sent_at = NULL WHERE reservation_status = 'active'");
   const active = (await admin('list')).body.stats.confirmed;
@@ -335,8 +336,8 @@ test('confirmation says we will contact you; email-everyone update sends once pe
   assert.equal(j.sent, active); assert.equal(j.failed, 0);
   const ups = sent.slice(before);
   assert.equal(ups.length, active);
-  assert.ok(ups.every(e => /We'll contact you/.test(e.subject) && e.to.length === 1));
-  assert.ok(ups.some(e => /available for pickup/.test(e.text)));
+  assert.ok(ups.every(e => /we'll email you when your Christmas tree is ready|We'll contact you/i.test(e.subject) && e.to.length === 1));
+  assert.ok(ups.some(e => /We got your reservation! We will email you when your tree is ready for pickup/.test(e.text)));
   assert.equal((await admin('list')).body.stats.updateNotSent, 0);
   assert.equal((await admin('send_update', {})).body.sent, 0, 'nobody emailed twice');
 });
