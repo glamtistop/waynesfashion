@@ -78,7 +78,7 @@ async function register(body, ctx = {}) {
   if (ctx.ipHash) { // every attempt counts, valid or not
     const { rateLimit } = require('./http');
     const okShort = await rateLimit('reg10:' + ctx.ipHash, 10, 600), okDay = await rateLimit('regday:' + ctx.ipHash, 60, 86400);
-    if (!okShort || !okDay) return err(429, { code: 'RATE_LIMIT', error: 'Too many attempts from this connection. Please wait a few minutes and try again, or call ' + EVENT.phone + '.' });
+    if (!okShort || !okDay) return err(429, { code: 'RATE_LIMIT', error: 'Too many attempts from this connection. Please wait a few minutes and try again, or call or text ' + EVENT.phone + '.' });
   }
   if (!(Number(body.elapsedMs) >= 2500)) return err(400, { code: 'TOO_FAST', error: 'Please take a moment to review your information, then press the button again.' });
   if (!(await verifyTurnstile(body.turnstileToken, ctx.ip))) return err(400, { code: 'CAPTCHA', error: 'Please complete the “verify you are human” check and try again.' });
@@ -164,7 +164,7 @@ async function register(body, ctx = {}) {
   await query(`UPDATE dena_registrations SET email_status = $1, email_error = $3, update_sent_at = CASE WHEN $1 = 'sent' THEN now() ELSE update_sent_at END WHERE id = $2`, [emailStatus, r.id, emailStatus === 'sent' ? null : emailError]).catch(() => {});
   return err(201, { ok: true, registration: publicView(r), emailStatus });
 }
-const dupMessage = () => `Our records show this household has already reserved a Christmas tree (one tree per household). If you think this is a mistake, please call ${EVENT.phone}.`;
+const dupMessage = () => `Our records show this household has already reserved a Christmas tree (one tree per household). If you think this is a mistake, please call or text ${EVENT.phone}.`;
 
 /* ---------------- Admin ---------------- */
 

@@ -63,12 +63,12 @@ function reservationUpdate(r) {
   </table>
 </td></tr>
 <tr><td style="padding:10px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
-  Please keep your confirmation number. Questions? Call <a href="tel:6263609820" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
+  Please keep your confirmation number. Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
 </td></tr>`, { preheader: msg });
   const text = [`Hi ${r.first_name}, thank you for registering for Christmas in DENA!`, '', msg, '', `Confirmation #: ${r.confirmation}`, `Method: ${methodLabel(r.method)}`,
     ...(pickup ? [`Pickup location: ${EVENT.pickupAddress}`, `Pickup dates: ${EVENT.pickupDates}`, `Pickup hours: ${EVENT.pickupHours}`] : [`Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [STAND_LINE] : [])]),
-    '', `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
+    '', `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
 
@@ -122,14 +122,14 @@ ${reply.html}
   Please show your <b>confirmation number</b> when you arrive. <b style="color:${GREEN};">Stands ($10) &amp; water bowls</b> are available on-site, if needed.
 </td></tr>
 <tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
-  Questions? Call <a href="tel:6263609820" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
+  Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
 </td></tr>`, { preheader: `Your tree is ready — pick it up at ${EVENT.pickupAddress}, ${EVENT.pickupHours}` });
   const text = ['YOUR CHRISTMAS TREE IS READY FOR PICKUP!', '', `Hi ${r.first_name}, great news — your free Christmas tree is ready. Come pick it up during pickup hours.`, '',
     ...reply.text, '',
     `PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, `Directions: ${EVENT.directionsUrl}`, '',
     `Confirmation #: ${r.confirmation} (please show it when you arrive)`, 'Stands ($10) & water bowls are available on-site, if needed.', '',
-    `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
+    `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
 
@@ -177,7 +177,7 @@ ${details}
 </td></tr>
 <tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   One Christmas tree per household. Please keep this email — show your confirmation number when you arrive.
-  Questions? Call <a href="tel:6263609820" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
+  Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you registered at waynesfashion.com/trees. We will only contact you about your Christmas tree reservation — you have not been added to any marketing list.
 </td></tr>`, { preheader: `Confirmation ${r.confirmation} — ${pickup ? 'pickup Dec 15–18, 10 AM–5 PM' : 'we will contact you to schedule delivery'}` });
   const text = [
@@ -189,7 +189,7 @@ ${details}
       ? [`PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, '', PICKUP_CONTACT, `Directions: ${EVENT.directionsUrl}`]
       : ['Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.', `Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [STAND_LINE] : [])]),
     '', 'Stands & water bowls are available on-site for purchase and installation, if needed.', '',
-    `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'
+    `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'
   ].join('\n');
   return { subject, html, text };
 }

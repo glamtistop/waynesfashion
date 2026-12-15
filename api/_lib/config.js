@@ -9,7 +9,7 @@ const EVENT = {
   deliveryRadiusMiles: 5,
   pickupDates: 'Tuesday, December 15 – Friday, December 18, 2026',
   pickupHours: '10 AM – 5 PM',
-  phone: '626-360-9820',
+  phone: '310-936-1893',
   siteUrl: 'https://waynesfashion.com',
   registrationUrl: 'https://waynesfashion.com/trees',
   directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('2308 N Lincoln Ave, Altadena, CA 91001'),
