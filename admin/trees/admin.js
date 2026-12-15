@@ -217,7 +217,7 @@
   async function sendUpdate(resend) {
     const n = resend ? data.stats.confirmed : data.stats.updateNotSent;
     if (!n) return toast('Everyone has already been emailed.');
-    if (!confirm(`Email ${n} ${n === 1 ? 'person' : 'people'} now:\n“We will contact you when your tree is available for pickup.”\n\nSend?`)) return;
+    if (!confirm(`Email ${n} ${n === 1 ? 'person' : 'people'} now:\n“We will email you when your tree is ready for pickup.”\n\nSend?`)) return;
     $('updSend').disabled = true; $('updSend').textContent = 'Sending…';
     try {
       const j = await api('send_update', { resend });

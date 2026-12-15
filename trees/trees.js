@@ -189,6 +189,8 @@
     $('dMethod').textContent = rec.method === 'delivery' ? 'Delivery (we will contact you)' : 'Pickup';
     $('dPickup').hidden = rec.method !== 'pickup';
     $('dDelivery').hidden = rec.method !== 'delivery';
+    $('dGot').innerHTML = rec.method === 'delivery' ? '✅ <b>We got your reservation!</b> Our team will contact you to schedule your delivery date and time.'
+      : '✅ <b>We got your reservation!</b> We will email you when your tree is ready for pickup. Please wait for our email before coming to pick it up.';
     $('dStand').hidden = !(rec.method === 'delivery' && rec.needsStand);
     $('dEmail').textContent = emailStatus === 'sent' ? `A confirmation email has been sent to ${email}.`
       : emailStatus ? 'Your reservation is confirmed. If you don’t receive a confirmation email, this page is your confirmation.' : '';
