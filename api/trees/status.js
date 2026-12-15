@@ -11,6 +11,12 @@ module.exports = async (req, res) => {
       { 'Cache-Control': 'public, max-age=0, s-maxage=5, stale-while-revalidate=10' });
   } catch (e) {
     console.error('[dena] status error', e.code || '', e.message);
-    return json(res, 503, { open: null, error: 'Registration status is temporarily unavailable.' });
+    // reason is safe to show (no secrets) and tells the site owner what to fix
+    const reason = e.code === 'NO_DB' ? 'database_not_configured'
+      : /password authentication|28P01|28000/.test(e.code + ' ' + e.message) ? 'database_login_failed'
+      : /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|timeout|ETIMEDOUT/i.test(e.code + ' ' + e.message) ? 'database_unreachable'
+      : /certificate|SSL|self.signed|TLS/i.test(e.code + ' ' + e.message) ? 'database_ssl_error'
+      : 'database_error';
+    return json(res, 503, { open: null, reason, code: String(e.code || '').slice(0, 40) || undefined, error: 'Registration status is temporarily unavailable.' });
   }
 };

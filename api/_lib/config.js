@@ -22,7 +22,7 @@ const env = (k, d = '') => (process.env[k] || d).trim();
 
 function config() {
   return {
-    databaseUrl: env('DATABASE_URL') || env('POSTGRES_URL'),
+    databaseUrl: findDatabaseUrl(),
     resendKey: env('RESEND_API_KEY'),
     emailFrom: env('EMAIL_FROM', "Christmas in DENA <trees@waynesfashion.com>"),
     replyTo: env('EMAIL_REPLY_TO', 'orders@waynesfashion.com'),
@@ -34,6 +34,14 @@ function config() {
     hashSalt: env('IP_HASH_SALT') || env('SESSION_SECRET') || 'wf-dena',
     geocodeDisabled: env('GEOCODE_DISABLED') === '1' // tests only
   };
+}
+
+/* Vercel's Neon / Postgres integrations name the variable differently depending on how they were connected
+   (DATABASE_URL, POSTGRES_URL, or a custom prefix like STORAGE_DATABASE_URL). Accept any of them. */
+function findDatabaseUrl() {
+  for (const k of ['DATABASE_URL', 'POSTGRES_URL', 'NEON_DATABASE_URL', 'POSTGRES_PRISMA_URL', 'DATABASE_URL_UNPOOLED', 'POSTGRES_URL_NON_POOLING']) if (env(k)) return env(k);
+  const k = Object.keys(process.env).sort().find(n => /(_DATABASE_URL|_POSTGRES_URL)$/.test(n) && /^postgres(ql)?:\/\//.test(env(n)));
+  return k ? env(k) : '';
 }
 
 /* ADMIN_USERS="Wayne:secret1;Tasha:secret2"  or  ADMIN_PASSWORD="secret" (name "Admin") */
