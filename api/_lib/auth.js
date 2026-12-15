@@ -4,7 +4,8 @@ const { config } = require('./config');
 const { parseCookies } = require('./http');
 
 const COOKIE = 'dena_admin';
-const TTL_MS = 12 * 60 * 60 * 1000;
+/* stays signed in on this device until Sign out (renewed on every use) */
+const TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
 function secret() {
   const c = config();

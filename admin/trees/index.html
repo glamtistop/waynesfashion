@@ -54,6 +54,13 @@ textarea{width:100%;min-height:70px}
 label.lb{display:block;font-weight:600;font-size:.86rem;margin:0 0 3px;color:#444}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .filters input[type=search]{flex:1 1 220px}
+.findbar{display:flex;gap:8px;align-items:center;margin:0 0 10px}
+.findbar label{font-weight:800;white-space:nowrap}
+.findbar input[type=search]{flex:1;font-size:1.1rem;min-height:48px;border:2px solid #0f4d2a;border-radius:12px;padding:10px 14px}
+@media(max-width:600px){.findbar{flex-direction:column;align-items:stretch}}
+.pk{display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;white-space:nowrap;padding:6px 8px;border-radius:10px;border:1px solid #bdb5a5;background:#fff}
+.pk input{width:22px;height:22px;accent-color:#0f4d2a;cursor:pointer}
+.pk.on{background:#e3f3e8;border-color:#0f4d2a;color:#0f4d2a}
 .tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
 table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{padding:8px 9px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
@@ -147,8 +154,9 @@ details summary{cursor:pointer;font-weight:700}
 
     <div class="card">
       <h2>Registrations</h2>
+      <div class="findbar"><label for="q">🔍 Find a customer</label>
+        <input type="search" id="q" placeholder="Type a name (or phone, email, confirmation #)…" aria-label="Search registrations by customer name" autocomplete="off"></div>
       <div class="filters">
-        <input type="search" id="q" placeholder="Search name, email, phone, ZIP, confirmation #, address, notes…" aria-label="Search registrations">
         <select id="fMethod" aria-label="Method"><option value="">All methods</option><option value="pickup">Pickup</option><option value="delivery">Delivery</option></select>
         <select id="fRes" aria-label="Reservation status"><option value="active">Active (Reserved)</option><option value="canceled">Canceled</option><option value="">All</option></select>
         <select id="fFul" aria-label="Fulfillment"><option value="">All fulfillment</option><option value="awaiting_pickup">Awaiting Pickup</option><option value="delivery_requested">Delivery Requested</option><option value="delivery_scheduled">Delivery Scheduled</option><option value="picked_up">Picked Up</option><option value="delivered">Delivered</option></select>
@@ -157,7 +165,7 @@ details summary{cursor:pointer;font-weight:700}
       <div class="muted" id="count" style="margin:0 0 6px;font-size:.88rem"></div>
       <div class="tbl"><table>
         <thead><tr>
-          <th data-k="id">Reg #</th><th data-k="created_at">Registered</th><th data-k="last_name">Name</th><th data-k="email">Email</th><th data-k="phone">Phone</th><th data-k="zip">ZIP</th>
+          <th data-k="last_name">Name</th><th data-k="fulfillment_status">Picked Up</th><th data-k="id">Reg #</th><th data-k="created_at">Registered</th><th data-k="email">Email</th><th data-k="phone">Phone</th><th data-k="zip">ZIP</th>
           <th data-k="method">Pickup / Delivery</th><th data-k="street">Delivery Address</th><th data-k="reservation_status">Reservation</th><th data-k="fulfillment_status">Fulfillment</th>
           <th data-k="ornament_selected">Ornament</th><th data-k="notes">Internal Notes</th>
         </tr></thead>

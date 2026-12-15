@@ -92,6 +92,7 @@ test('admin API requires authentication', async () => {
   assert.equal(r.status, 200);
   const sc = r.headers.get('set-cookie');
   assert.match(sc, /HttpOnly/); assert.match(sc, /SameSite=Strict/);
+  assert.ok(+/Max-Age=(\d+)/.exec(sc)[1] >= 300 * 86400, 'stays signed in until sign out');
   cookie = sc.split(';')[0];
   assert.equal((await admin('me')).body.name, 'Wayne');
   const form = await fetch(BASE + '/api/trees/admin', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', cookie }, body: 'action=list' });
@@ -281,6 +282,32 @@ test('ornament recipients: max 10, even with simultaneous selections; notificati
   assert.equal(u.body.registration.ornament_personalization, 'The Rivera Family 2026');
   const list = (await admin('list')).body.stats;
   assert.equal(list.ornamentsSelected, 10); assert.equal(list.ornamentLimit, 10);
+});
+
+test('check off picked up emails the admins; undo works; renewed session cookie', async () => {
+  const st0 = (await admin('list')).body.stats; await admin('inventory', { total: st0.totalInventory + 5, reason: 'test room' });
+  const rr = await reg(); assert.ok(rr.body.registration, JSON.stringify(rr.body)); const r = rr.body.registration;
+  const id = (await admin('list')).body.registrations.find(x => x.confirmation === r.confirmation).id;
+  const res = await admin('fulfillment', { id, status: 'picked_up' });
+  assert.equal(res.body.registration.fulfillment_status, 'picked_up');
+  assert.match(res.headers.get('set-cookie') || '', /dena_admin=/, 'session renewed while in use');
+  const m = await emailsWhere(e => /Tree picked up/.test(e.subject) && e.subject.includes(r.confirmation));
+  assert.equal(m.length, 1); assert.ok(m[0].to.includes('nelsonfashionfactory@gmail.com'));
+  assert.equal((await admin('fulfillment', { id, status: 'picked_up' })).body.email, null, 'no duplicate email');
+  assert.equal((await admin('fulfillment', { id, status: 'awaiting_pickup' })).body.registration.fulfillment_status, 'awaiting_pickup');
+});
+
+test('delete one test registration frees its tree', async () => {
+  const r = (await reg({ firstName: 'Nandi', lastName: 'Testcase' })).body.registration;
+  const before = (await admin('list')).body;
+  const row = before.registrations.find(x => x.confirmation === r.confirmation);
+  assert.equal((await admin('delete', { id: row.id, confirm: 'nope' })).status, 422, 'needs the confirmation #');
+  const d = await admin('delete', { id: row.id, confirm: r.confirmation.toLowerCase() });
+  assert.equal(d.status, 200); assert.equal(d.body.deleted, r.confirmation);
+  const after = (await admin('list')).body;
+  assert.ok(!after.registrations.some(x => x.confirmation === r.confirmation));
+  assert.equal(after.stats.remaining, before.stats.remaining + 1);
+  assert.ok(after.audit.some(a => a.action === 'delete' && a.details.includes(r.confirmation)));
 });
 
 test('CSV exports (all, delivery, ornament) are complete and formula-safe', async () => {

@@ -134,6 +134,14 @@ function adminCanceled(r, actor, reason, remaining) {
   return { subject, html: adminCard('A reservation was canceled', RED, regRows(r) + row('Canceled by', esc(actor)) + row('Reason', esc(reason || '—')), `One tree returned to inventory. Trees remaining: <b>${remaining}</b>`),
     text: `${subject}\n\n${regText(r)}\nCanceled by: ${actor}\nReason: ${reason || '-'}\nTrees remaining: ${remaining}` };
 }
+/* sent when a reservation is checked off as picked up / delivered on the admin page */
+function adminFulfilled(r, actor) {
+  const done = r.fulfillment_status === 'delivered' ? 'delivered' : 'picked up';
+  const subject = `✅ Tree ${done}: ${r.confirmation} — ${r.first_name} ${r.last_name}`;
+  const when = new Date(r.fulfilled_at || Date.now()).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return { subject, html: adminCard(`Christmas tree ${done}`, GREEN, regRows(r) + row('Marked by', esc(actor)) + row('When', esc(when)), ''),
+    text: `${subject}\n\n${regText(r)}\nMarked by: ${actor}\nWhen: ${when}\nDashboard: ${EVENT.siteUrl}/admin/trees/` };
+}
 function adminOrnamentsFull(list) {
   const subject = '✨ All 10 custom ornament recipients have been selected';
   const rows = list.map(r => row(r.confirmation, esc(`${r.first_name} ${r.last_name} — ${r.phone} — ${r.email}`))).join('');
@@ -165,4 +173,4 @@ const sendAdmin = msg => send(config().adminNotify, msg);
 /* new reservations: admin alert list plus the order-information recipients (no duplicates) */
 const sendOrder = msg => { const c = config(), seen = new Set(); return send([...c.adminNotify, ...c.orderNotify].filter(e => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())), msg); };
 
-module.exports = { customerConfirmation, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminOrnamentsFull, send, sendAdmin, sendOrder, fullAddress, mapsLink };
+module.exports = { customerConfirmation, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, fullAddress, mapsLink };

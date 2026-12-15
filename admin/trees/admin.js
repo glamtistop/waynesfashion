@@ -53,6 +53,8 @@
   }
   $('refreshBtn').onclick = () => load().then(() => toast('Updated')).catch(e => toast(e.message, true));
   setInterval(() => { if (!document.hidden && !$('appView').hidden && !$('dlg').open) load().catch(() => {}); }, 30000);
+  /* coming back to the tab/app: show the latest right away */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('appView').hidden && !$('dlg').open) load().catch(() => {}); });
 
   function render() {
     const s = data.stats, st = data.settings;
@@ -85,7 +87,8 @@
       if (o === 'no' && r.ornament_selected) return false;
       if (!q) return true;
       const hay = [r.id, r.confirmation, r.first_name, r.last_name, r.first_name + ' ' + r.last_name, r.email, r.phone, r.zip, addr(r), r.notes].join(' ').toLowerCase();
-      return hay.includes(q) || (qd.length >= 3 && String(r.phone).replace(/\D/g, '').includes(qd));
+      /* every word must match, so "smith john" or "jo smi" finds John Smith */
+      return q.split(/\s+/).every(w => hay.includes(w)) || (qd.length >= 3 && String(r.phone).replace(/\D/g, '').includes(qd));
     }).sort((a, b) => {
       let x = a[sortK], y = b[sortK];
       if (sortK === 'street') { x = addr(a); y = addr(b); }
@@ -97,9 +100,10 @@
     const list = filtered();
     $('count').textContent = `${list.length} of ${data.registrations.length} registration${data.registrations.length === 1 ? '' : 's'}`;
     $('rows').innerHTML = list.length ? list.map(r => `<tr data-id="${r.id}" class="${r.reservation_status === 'canceled' ? 'cx' : ''}" tabindex="0">
+      <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b></td>
+      <td class="nw">${pickedCell(r)}</td>
       <td class="nw"><b>${r.id}</b><br><span class="muted">${esc(r.confirmation)}</span></td>
       <td class="nw">${esc(fmtDate(r.created_at))}</td>
-      <td>${esc(r.first_name)} ${esc(r.last_name)}</td>
       <td><a href="mailto:${esc(r.email)}" onclick="event.stopPropagation()">${esc(r.email)}</a></td>
       <td class="nw"><a href="${esc(tel(r.phone))}" onclick="event.stopPropagation()">${esc(r.phone)}</a></td>
       <td>${esc(r.zip)}</td>
@@ -108,9 +112,31 @@
       <td><span class="pill ${r.reservation_status === 'active' ? 's-reserved' : 's-canceled'}">${r.reservation_status === 'active' ? 'Reserved' : 'Canceled'}</span>${r.contacted_at ? '<br><span class="muted" style="font-size:.8rem">contacted</span>' : ''}</td>
       <td><span class="pill f-${esc(r.fulfillment_status)}">${esc(FUL[r.fulfillment_status])}</span>${r.delivery_scheduled_for ? `<br><span class="muted" style="font-size:.8rem">${esc(r.delivery_scheduled_for)}</span>` : ''}</td>
       <td>${r.ornament_selected ? `<span class="pill o-yes">✨ ${esc(ORN[r.ornament_status])}</span>` : ''}</td>
-      <td style="max-width:220px">${esc((r.notes || '').slice(0, 120))}</td></tr>`).join('') : '<tr><td colspan="12" class="muted" style="padding:18px">No registrations match.</td></tr>';
+      <td style="max-width:220px">${esc((r.notes || '').slice(0, 120))}</td></tr>`).join('') : '<tr><td colspan="13" class="muted" style="padding:18px">No registrations match.</td></tr>';
   }
   ['q', 'fMethod', 'fRes', 'fFul', 'fOrn'].forEach(id => $(id).addEventListener('input', renderRows));
+
+  /* ---------- Picked up / delivered check-off ---------- */
+  function pickedCell(r) {
+    if (r.reservation_status !== 'active') return '';
+    const done = r.method === 'delivery' ? 'delivered' : 'picked_up', on = r.fulfillment_status === done;
+    return `<label class="pk${on ? ' on' : ''}" onclick="event.stopPropagation()"><input type="checkbox" data-pick="${r.id}" ${on ? 'checked' : ''} aria-label="${esc(r.first_name + ' ' + r.last_name)} ${r.method === 'delivery' ? 'delivered' : 'picked up'}"> ${r.method === 'delivery' ? 'Delivered' : 'Picked up'}</label>`;
+  }
+  $('rows').addEventListener('change', async e => {
+    const cb = e.target.closest('input[data-pick]'); if (!cb) return;
+    e.stopPropagation();
+    const r = data.registrations.find(x => x.id === +cb.dataset.pick); if (!r) return;
+    const word = r.method === 'delivery' ? 'delivered' : 'picked up', name = `${r.first_name} ${r.last_name}`;
+    const status = cb.checked ? (r.method === 'delivery' ? 'delivered' : 'picked_up')
+      : (r.method === 'delivery' ? (r.delivery_scheduled_for ? 'delivery_scheduled' : 'delivery_requested') : 'awaiting_pickup');
+    if (!confirm(cb.checked ? `Mark ${name} (${r.confirmation}) as ${word}?\nAn email will be sent to the admins.` : `Undo — mark ${name} as NOT ${word}?`)) { cb.checked = !cb.checked; return; }
+    cb.disabled = true;
+    try {
+      const j = await api('fulfillment', { id: r.id, status });
+      toast(cb.checked ? `${name} marked ${word}${j.email === 'sent' ? ' — admins emailed' : j.email && j.email !== 'sent' ? ' (admin email not sent)' : ''}` : `${name} marked not ${word}`);
+      await load();
+    } catch (er) { cb.checked = !cb.checked; cb.disabled = false; toast(er.message, true); }
+  });
   document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
     const k = th.dataset.k; sortDir = sortK === k ? -sortDir : 1; sortK = k;
     document.querySelectorAll('th[data-k]').forEach(t => t.removeAttribute('aria-sort')); th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending'); renderRows();
@@ -188,7 +214,9 @@
         : active ? `<p class="muted" style="margin:0 0 8px">${data.stats.ornamentsSelected} of ${data.stats.ornamentLimit} recipients selected.</p><button class="btn g" type="button" id="oSel" ${data.stats.ornamentsSelected >= data.stats.ornamentLimit ? 'disabled' : ''}>Select as ornament recipient</button>` : '<p class="muted">Canceled reservations can’t be selected.</p>'}
       </div>
       ${active ? `<div class="sec danger"><h3>Cancel reservation</h3><p class="muted" style="margin:0 0 8px">For duplicate or invalid reservations. The tree returns to inventory.</p>
-        <div class="row"><input type="text" id="xReason" placeholder="Reason (e.g. duplicate household)" maxlength="300" style="flex:1 1 220px"><button class="btn rr" type="button" id="xCancel">Cancel reservation</button></div></div>` : ''}`;
+        <div class="row"><input type="text" id="xReason" placeholder="Reason (e.g. duplicate household)" maxlength="300" style="flex:1 1 220px"><button class="btn rr" type="button" id="xCancel">Cancel reservation</button></div></div>` : ''}
+      <div class="sec danger"><h3>Delete test entry</h3><p class="muted" style="margin:0 0 8px">Permanently removes this registration (for test or junk entries). Real customers should be canceled instead.</p>
+        <button class="btn rr sm" type="button" id="xDelete">Delete permanently</button></div>`;
     const D = $('dBody'), q = s => D.querySelector(s);
     D.querySelectorAll('[data-ful]').forEach(b => b.onclick = () => {
       const s = b.dataset.ful;
@@ -206,6 +234,11 @@
         deliveryZip: delv ? q('#eDZip').value : '', notes: q('#eNotes').value } }, 'Saved').catch(() => {});
     };
     if (q('#xCancel')) q('#xCancel').onclick = () => { if (confirm(`Cancel reservation ${r.confirmation} for ${r.first_name} ${r.last_name}? The tree returns to inventory.`)) act('cancel', { id, reason: q('#xReason').value }, 'Reservation canceled — 1 tree returned to inventory').catch(() => {}); };
+    q('#xDelete').onclick = () => {
+      const t = prompt(`Permanently delete ${r.first_name} ${r.last_name} (${r.confirmation})?\nUse this only for test or junk entries — it can't be undone.\n\nType ${r.confirmation} to confirm:`);
+      if (t == null) return;
+      act('delete', { id, confirm: t }, `Deleted ${r.first_name} ${r.last_name}`).then(() => $('dlg').close()).catch(() => {});
+    };
     if (q('#xRestore')) q('#xRestore').onclick = () => act('restore', { id }, 'Reservation restored').catch(() => {});
     if (q('#oSel')) q('#oSel').onclick = () => act('ornament_select', { id, selected: true }, 'Selected as ornament recipient').catch(() => {});
     if (q('#oUnsel')) q('#oUnsel').onclick = () => { if (confirm('Remove this person as an ornament recipient?')) act('ornament_select', { id, selected: false }, 'Removed as ornament recipient').catch(() => {}); };
