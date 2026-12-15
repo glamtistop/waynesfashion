@@ -45,7 +45,7 @@ function mockServer() {
 }
 
 let server, mock, n = 0;
-const person = (o = {}) => { n++; return { firstName: 'Test', lastName: 'Person' + n.toString(26).replace(/\d/g, d => 'abcdefghij'[d]), email: `person${n}@example.com`, phone: `626555${String(1000 + n).slice(-4)}`, zip: '91001', method: 'pickup', acknowledged: true, elapsedMs: 5000, ...o }; };
+const person = (o = {}) => { n++; return { firstName: 'Test', lastName: 'Person' + n.toString(26).replace(/\d/g, d => 'abcdefghij'[d]), email: `person${n}@example.com`, phone: `626555${String(1000 + n).slice(-4)}`, zip: '91001', method: 'pickup', needsStand: 'no', acknowledged: true, elapsedMs: 5000, ...o }; };
 async function post(url, body, headers = {}) {
   const r = await fetch(BASE + url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-real-ip': '10.0.' + (n % 250) + '.' + (Math.random() * 250 | 0), ...headers }, body: JSON.stringify(body) });
   let j = null; const t = await r.text(); try { j = JSON.parse(t); } catch { j = t; }
@@ -146,6 +146,25 @@ test('delivery: inside 5 miles accepted; outside rejected with exact message; ba
   assert.match(adm[0].html, /2250 N Lake Ave, Apt 4, Altadena, CA 91001/);
   const cust = sent.find(m => m.subject.includes(ok.body.registration.confirmation) && !m.to.includes('owner@example.com'));
   assert.match(cust.html, /contact you directly to coordinate a delivery date and time/);
+
+  assert.equal(row.needs_stand, false);
+  assert.ok(!/Tree stand requested/.test(cust.html));
+
+  // tree stand: must answer; "yes" needs the $10 checkbox; shows in customer + admin emails, driver data
+  const noAns = await reg({ method: 'delivery', needsStand: undefined, street: '2252 N Lake Ave', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(noAns.status, 422); assert.ok(noAns.body.errors.needsStand);
+  const noAck = await reg({ method: 'delivery', needsStand: 'yes', street: '2252 N Lake Ave', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(noAck.status, 422); assert.match(noAck.body.errors.standAck, /\$10/);
+  sent.length = 0;
+  const st = await reg({ method: 'delivery', needsStand: 'yes', standAck: true, street: '2252 N Lake Ave', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
+  assert.equal(st.status, 201); assert.equal(st.body.registration.needsStand, true);
+  assert.equal((await sql(`SELECT needs_stand FROM dena_registrations WHERE confirmation=$1`, [st.body.registration.confirmation]))[0].needs_stand, true);
+  const stAdm = await emailsWhere(m => m.to.includes('owner@example.com') && m.subject.includes(st.body.registration.confirmation));
+  assert.match(stAdm[0].subject, /STAND \$10/); assert.match(stAdm[0].html, /collect \$10/);
+  const stCust = sent.find(m => m.subject.includes(st.body.registration.confirmation) && !m.to.includes('owner@example.com'));
+  assert.match(stCust.html, /Tree stand requested: \$10, paid upon delivery/);
+  const pk = await reg({ method: 'pickup', needsStand: 'yes', standAck: true });
+  assert.equal((await sql(`SELECT needs_stand FROM dena_registrations WHERE confirmation=$1`, [pk.body.registration.confirmation]))[0].needs_stand, false, 'pickup never has a stand charge');
 
   const far = await reg({ method: 'delivery', street: '1 Far Away Rd', city: 'Somewhere', state: 'CA', deliveryZip: '91001' });
   assert.equal(far.status, 422); assert.equal(far.body.code, 'OUTSIDE_AREA');
@@ -333,6 +352,8 @@ test('selected people get the "ready for pickup" email; deliveries/canceled are 
   const got = sent.slice(before);
   assert.equal(got.length, 2);
   assert.ok(got.every(e => /ready for pickup/i.test(e.subject) && /2308 N\. Lincoln/.test(e.text)));
+  assert.ok(got.every(e => /213-936-1893/.test(e.text) && /Reply 1 if you need a tree stand \(\$10\) or 2/.test(e.text) && /estimated arrival time/.test(e.text)), 'text-back stand + arrival line');
+  assert.ok(got.every(e => e.html.includes('sms:+12139361893?&amp;body=') || e.html.includes('sms:+12139361893?&body=')), 'tap-to-text buttons');
   assert.deepEqual(got.map(e => e.to[0]).sort(), [a, b2].map(x => L.find(r => r.confirmation === x.confirmation).email).sort());
   const after = (await admin('list')).body;
   assert.ok(ids.every(id => after.registrations.find(r => r.id === id).ready_sent_at));

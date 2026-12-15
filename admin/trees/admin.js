@@ -122,7 +122,7 @@
       <td><a href="mailto:${esc(r.email)}" onclick="event.stopPropagation()">${esc(r.email)}</a></td>
       <td class="nw"><a href="${esc(tel(r.phone))}" onclick="event.stopPropagation()">${esc(r.phone)}</a></td>
       <td>${esc(r.zip)}</td>
-      <td>${r.method === 'delivery' ? '🚚 Delivery' : '🎄 Pickup'}</td>
+      <td>${r.method === 'delivery' ? '🚚 Delivery' + (r.needs_stand ? '<br><b class="stand">+ Stand $10</b>' : '') : '🎄 Pickup'}</td>
       <td>${r.method === 'delivery' ? `<a href="${esc(mapUrl(r))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${esc(addr(r))}</a>${r.distance_miles != null ? ` <span class="muted">(${esc(r.distance_miles)} mi)</span>` : ''}${r.address_verified === false ? ' <span class="pill closed" title="Could not be verified automatically">verify</span>' : ''}` : ''}</td>
       <td><span class="pill ${r.reservation_status === 'active' ? 's-reserved' : 's-canceled'}">${r.reservation_status === 'active' ? 'Reserved' : 'Canceled'}</span>${r.contacted_at ? '<br><span class="muted" style="font-size:.8rem">contacted</span>' : ''}</td>
       <td><span class="pill f-${esc(r.fulfillment_status)}">${esc(FUL[r.fulfillment_status])}</span>${r.delivery_scheduled_for ? `<br><span class="muted" style="font-size:.8rem">${esc(r.delivery_scheduled_for)}</span>` : ''}</td>
@@ -247,6 +247,7 @@
       <div class="row" style="margin:0 0 12px">
         <span class="pill ${active ? 's-reserved' : 's-canceled'}">${active ? 'Reserved' : 'Canceled'}</span>
         <span class="pill f-${esc(r.fulfillment_status)}">${esc(FUL[r.fulfillment_status])}</span>
+        ${del && r.needs_stand ? '<span class="pill stand">🎄 Stand +$10 (collect on delivery)</span>' : ''}
         ${r.ornament_selected ? `<span class="pill o-yes">✨ Ornament: ${esc(ORN[r.ornament_status])}</span>` : ''}
         <span class="muted" style="font-size:.85rem">Registered ${esc(fmtDate(r.created_at))} · email: ${esc(r.email_status)}</span>
       </div>
@@ -276,6 +277,7 @@
         <div class="g2" id="eAddr" style="margin-top:10px" ${del ? '' : 'hidden'}>
           ${inp('eStreet', 'Street address', r.street || '')}${inp('eUnit', 'Apt / unit', r.unit || '')}
           ${inp('eCity', 'City', r.city || 'Altadena')}${inp('eState', 'State', r.state || 'CA')}${inp('eDZip', 'Delivery ZIP', r.delivery_zip || '', 'text', 'inputmode="numeric" maxlength="5"')}
+          <label style="display:flex;gap:8px;align-items:center;grid-column:1/-1"><input type="checkbox" id="eStand" ${r.needs_stand ? 'checked' : ''}> Needs a tree stand (+$10, paid upon delivery)</label>
         </div>
         <div style="margin-top:10px"><label class="lb" for="eNotes">Internal notes (never shown to the customer)</label><textarea id="eNotes" maxlength="2000">${esc(r.notes || '')}</textarea></div>
         <div style="margin-top:10px"><button class="btn p" type="submit">Save changes</button></div></form>
@@ -311,7 +313,7 @@
       const delv = q('#eMethod').value === 'delivery';
       act('update', { id, fields: { firstName: q('#eFirst').value, lastName: q('#eLast').value, email: q('#eEmail').value, phone: q('#ePhone').value, zip: q('#eZip').value,
         method: q('#eMethod').value, street: delv ? q('#eStreet').value : '', unit: delv ? q('#eUnit').value : '', city: delv ? q('#eCity').value : '', state: delv ? q('#eState').value : '',
-        deliveryZip: delv ? q('#eDZip').value : '', notes: q('#eNotes').value } }, 'Saved').catch(() => {});
+        deliveryZip: delv ? q('#eDZip').value : '', needsStand: delv && q('#eStand').checked, notes: q('#eNotes').value } }, 'Saved').catch(() => {});
     };
     if (q('#xRep')) q('#xRep').onsubmit = e => {
       e.preventDefault();

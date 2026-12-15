@@ -331,6 +331,19 @@ fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
                 <div class="f"><label for="deliveryZip">ZIP Code</label><input id="deliveryZip" name="deliveryZip" inputmode="numeric" autocomplete="postal-code" maxlength="10" aria-describedby="e-deliveryZip"><p class="ferr" id="e-deliveryZip"></p></div>
               </div>
             </div>
+            <fieldset style="margin:4px 0 12px" aria-describedby="e-needsStand">
+              <legend class="legend">Do you need a tree stand? <span class="opt">(+$10, paid upon delivery)</span></legend>
+              <div class="choices">
+                <label class="choice"><input type="radio" name="needsStand" value="no"><span class="t">No, I have a stand.</span></label>
+                <label class="choice"><input type="radio" name="needsStand" value="yes"><span class="t">Yes, I need a stand (+$10).</span></label>
+              </div>
+              <p class="ferr" id="e-needsStand"></p>
+            </fieldset>
+            <div id="standAckBox" hidden>
+              <label class="ack"><input type="checkbox" id="standAck" name="standAck" aria-describedby="e-standAck">
+                <span>I understand that I will pay <b>$10</b> for the tree stand upon delivery.</span></label>
+              <p class="ferr" id="e-standAck"></p>
+            </div>
           </div>
 
           <div class="hp" aria-hidden="true"><label for="website">Leave this field empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
@@ -369,6 +382,7 @@ fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
           <div class="note" id="dDelivery" hidden>
             <h3>🚚 DELIVERY</h3>
             <p>Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.</p>
+            <p id="dStand" hidden><b>🎄 Tree stand requested: $10, paid upon delivery.</b></p>
           </div>
           <div class="note">
             <h3>🎄 STANDS &amp; WATER BOWLS</h3>

@@ -78,6 +78,9 @@
     if (!d) $('areaAlert').textContent = '';
   }
   form.querySelectorAll('input[name=method]').forEach(r => r.addEventListener('change', syncMethod));
+  function stand() { return (form.querySelector('input[name=needsStand]:checked') || {}).value || ''; }
+  function syncStand() { const y = stand() === 'yes'; $('standAckBox').hidden = !y; form.standAck.required = y && method() === 'delivery'; if (!y) form.standAck.checked = false; }
+  form.querySelectorAll('input[name=needsStand]').forEach(r => r.addEventListener('change', syncStand));
   syncMethod();
 
   /* ---------- Phone formatting (as you type) ---------- */
@@ -89,7 +92,7 @@
   });
 
   /* ---------- Validation messages ---------- */
-  const FIELDS = ['firstName', 'lastName', 'email', 'phone', 'zip', 'method', 'street', 'unit', 'city', 'state', 'deliveryZip', 'acknowledged'];
+  const FIELDS = ['firstName', 'lastName', 'email', 'phone', 'zip', 'method', 'street', 'unit', 'city', 'state', 'deliveryZip', 'needsStand', 'standAck', 'acknowledged'];
   function clearErrors() {
     FIELDS.forEach(f => { const e = $('e-' + f); if (e) e.textContent = ''; const el = form[f]; if (el && el.setAttribute) el.removeAttribute('aria-invalid'); });
     $('formAlert').textContent = ''; $('areaAlert').textContent = '';
@@ -115,6 +118,8 @@
       if (!d.city) e.city = 'Please enter your city.';
       if (!d.state) e.state = 'Please enter your state.';
       if (!d.deliveryZip) e.deliveryZip = 'Please enter the delivery ZIP code.'; else if (!/^\d{5}(-\d{4})?$/.test(d.deliveryZip)) e.deliveryZip = 'Please enter a valid 5-digit ZIP code.';
+      if (!d.needsStand) e.needsStand = 'Please tell us if you need a tree stand.';
+      else if (d.needsStand === 'yes' && !d.standAck) e.standAck = 'Please check the box to confirm you will pay $10 for the stand upon delivery.';
     }
     if (!d.acknowledged) e.acknowledged = 'Please check the box to confirm you understand the giveaway terms.';
     return e;
@@ -128,7 +133,7 @@
     clearErrors();
     const v = n => (form[n].value || '').trim();
     const d = { firstName: v('firstName'), lastName: v('lastName'), email: v('email'), phone: v('phone'), zip: v('zip'), method: method(),
-      street: v('street'), unit: v('unit'), city: v('city'), state: v('state'), deliveryZip: v('deliveryZip'), acknowledged: form.acknowledged.checked,
+      street: v('street'), unit: v('unit'), city: v('city'), state: v('state'), deliveryZip: v('deliveryZip'), needsStand: stand(), standAck: form.standAck.checked, acknowledged: form.acknowledged.checked,
       website: form.website.value, elapsedMs: Date.now() - shownAt, idempotencyKey: store.get('sessionStorage', 'dena_idem') || newKey(), turnstileToken };
     const errs = clientCheck(d);
     if (Object.keys(errs).length) { $('formAlert').textContent = 'Please correct the highlighted fields.'; return showErrors(errs); }
@@ -184,6 +189,7 @@
     $('dMethod').textContent = rec.method === 'delivery' ? 'Delivery (we will contact you)' : 'Pickup';
     $('dPickup').hidden = rec.method !== 'pickup';
     $('dDelivery').hidden = rec.method !== 'delivery';
+    $('dStand').hidden = !(rec.method === 'delivery' && rec.needsStand);
     $('dEmail').textContent = emailStatus === 'sent' ? `A confirmation email has been sent to ${email}.`
       : emailStatus ? 'Your reservation is confirmed. If you don’t receive a confirmation email, this page is your confirmation.' : '';
     show('stDone');
