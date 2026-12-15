@@ -40,10 +40,10 @@ Page titles/descriptions live in `seo.js` (fixed pages) and per-section fields i
 | `ADMIN_NOTIFY_EMAIL` | ✅ for alerts | Who gets new-registration / low-stock / sold-out / cancellation / ornament alerts. Comma-separate several. |
 | `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` | optional | Cloudflare Turnstile "verify you are human" check. Without it the form still has a honeypot, timing check and per-connection rate limits. |
 
-After adding variables, redeploy. Then open `/admin/trees/`, sign in, and use **Delete registration data → Launch reset** to clear any test entries — that leaves 0 registrations and 40 trees.
+After adding variables, redeploy. Then open `/admin/trees/`, sign in, and use **Delete registration data → Launch reset** to clear any test entries — that leaves 0 registrations and 60 trees.
 
 ### How the limits are enforced
-* Every reservation runs in a Postgres transaction that locks the single settings row, counts active reservations and only inserts when one is free — so 40 can never be exceeded, even with simultaneous submissions from many serverless instances. Partial unique indexes on normalized email, phone and delivery address are a second guard against duplicate households.
+* Every reservation runs in a Postgres transaction that locks the single settings row, counts active reservations and only inserts when one is free — so 60 can never be exceeded, even with simultaneous submissions from many serverless instances. Partial unique indexes on normalized email, phone and delivery address are a second guard against duplicate households.
 * Delivery addresses are geocoded (U.S. Census geocoder, OpenStreetMap fallback) and checked against a 5-mile straight-line radius of 2308 N. Lincoln Ave. If both geocoders are down the registration is accepted and flagged **verify** in the dashboard instead of blocking a real person.
 * Emails are sent only after the reservation is committed; a failed email never cancels or duplicates a reservation (admins can **Resend confirmation email**).
 * The public site never receives inventory numbers — `/api/trees/status` returns only `open: true/false`.
@@ -53,7 +53,7 @@ After adding variables, redeploy. Then open `/admin/trees/`, sign in, and use **
 npm install
 TEST_DATABASE_ADMIN_URL=postgres://user@localhost:5432/postgres npm test
 ```
-Runs the real API against a throwaway Postgres database with mock email and geocoding servers (concurrency, 40-tree limit, duplicates, delivery radius, cancellations, ornament limit, exports, auth, launch reset).
+Runs the real API against a throwaway Postgres database with mock email and geocoding servers (concurrency, 60-tree limit, duplicates, delivery radius, cancellations, ornament limit, exports, auth, launch reset).
 Local preview: `DATABASE_URL=… ADMIN_PASSWORD=… node scripts/dev-server.js 3000`.
 
 ---

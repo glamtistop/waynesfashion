@@ -83,7 +83,7 @@ test('public status exposes only open/closed — never counts', async () => {
   const s = await status();
   assert.equal(s.open, true);
   assert.deepEqual(Object.keys(s).sort(), ['bannerEnabled', 'open', 'turnstileSiteKey']);
-  assert.equal((await sql('SELECT total_inventory FROM dena_settings'))[0].total_inventory, 40, 'initial private inventory is exactly 40');
+  assert.equal((await sql('SELECT total_inventory FROM dena_settings'))[0].total_inventory, 60, 'initial private inventory is exactly 60');
 });
 
 test('admin API requires authentication', async () => {
@@ -133,7 +133,7 @@ test('successful pickup registration: confirmation, emails, admin notification',
   assert.match(cust.html, /YOUR CHRISTMAS TREE HAS BEEN RESERVED!/); assert.match(cust.html, /2308 N\. Lincoln Ave\./); assert.match(cust.html, /Get Directions/); assert.match(cust.html, /Stands &amp; water bowls/i);
   const adm = sent.find(m => m.to.includes('owner@example.com'));
   assert.ok(adm && adm.to.includes('staff@example.com')); assert.match(adm.html, /555-0101/); assert.match(adm.subject, /pickup/);
-  assert.equal(JSON.stringify(r.body).includes('40'), false, 'response never discloses inventory');
+  assert.equal(JSON.stringify(r.body).includes('60'), false, 'response never discloses inventory');
 });
 
 test('delivery: inside 5 miles accepted; outside rejected with exact message; bad address; geocoder fallback/outage', async () => {
@@ -203,16 +203,16 @@ test('failed confirmation email does not cancel or duplicate the reservation', a
   assert.equal((await sql('SELECT email_status FROM dena_registrations WHERE id=$1', [rows[0].id]))[0].email_status, 'sent');
 });
 
-test('simultaneous registrations never exceed 40; registration closes automatically; notifications fire once', async () => {
+test('simultaneous registrations never exceed 60; registration closes automatically; notifications fire once', async () => {
   const before = (await sql(`SELECT count(*)::int n FROM dena_registrations WHERE reservation_status='active'`))[0].n;
   sent.length = 0;
   const N = 70;
   const results = await Promise.all(Array.from({ length: N }, () => reg()));
   const ok = results.filter(r => r.status === 201).length, closed = results.filter(r => r.body && r.body.code === 'CLOSED').length;
-  assert.equal(ok, 40 - before, 'exactly the remaining trees were reserved');
+  assert.equal(ok, 60 - before, 'exactly the remaining trees were reserved');
   assert.equal(ok + closed, N, 'everyone else was told trees are claimed');
   const act = (await sql(`SELECT count(*)::int n FROM dena_registrations WHERE reservation_status='active'`))[0].n;
-  assert.equal(act, 40);
+  assert.equal(act, 60);
   assert.equal((await status()).open, false);
   const late = await reg();
   assert.equal(late.status, 409); assert.equal(late.body.code, 'CLOSED');
@@ -223,7 +223,7 @@ test('simultaneous registrations never exceed 40; registration closes automatica
   const confs = await sql('SELECT confirmation FROM dena_registrations');
   assert.equal(new Set(confs.map(c => c.confirmation)).size, confs.length, 'confirmation numbers are unique');
   const list = await admin('list');
-  assert.equal(list.body.stats.remaining, 0); assert.equal(list.body.stats.confirmed, 40); assert.equal(list.body.settings.open, false);
+  assert.equal(list.body.stats.remaining, 0); assert.equal(list.body.stats.confirmed, 60); assert.equal(list.body.settings.open, false);
 });
 
 test('cancellation restores inventory and reopens; restore is blocked when full; inventory audit', async () => {
@@ -239,17 +239,17 @@ test('cancellation restores inventory and reopens; restore is blocked when full;
   assert.equal((await status()).open, false);
   const rs = await admin('restore', { id: victim.id });
   assert.equal(rs.status, 409, 'cannot restore when it would exceed inventory');
-  const low = await admin('inventory', { total: 39, reason: 'test' });
+  const low = await admin('inventory', { total: 59, reason: 'test' });
   assert.equal(low.status, 409, 'inventory cannot drop below active reservations');
-  assert.equal((await admin('inventory', { total: 41 })).status, 422, 'reason required');
-  assert.equal((await admin('inventory', { total: 41, reason: 'one more tree donated' })).status, 200);
+  assert.equal((await admin('inventory', { total: 61 })).status, 422, 'reason required');
+  assert.equal((await admin('inventory', { total: 61, reason: 'one more tree donated' })).status, 200);
   assert.equal((await status()).open, true);
   const rs2 = await admin('restore', { id: victim.id });
   assert.equal(rs2.status, 200, 'restore succeeds once a tree is available');
   assert.equal((await status()).open, false, 'full again after restore');
   const after = (await admin('list')).body;
-  assert.equal(after.stats.confirmed, 41); assert.equal(after.stats.remaining, 0);
-  assert.ok(after.audit.some(x => x.action === 'inventory' && /40 → 41/.test(x.details) && x.actor === 'Wayne' && x.inventory_before === 0 && x.inventory_after === 1), 'inventory change audited');
+  assert.equal(after.stats.confirmed, 61); assert.equal(after.stats.remaining, 0);
+  assert.ok(after.audit.some(x => x.action === 'inventory' && /60 → 61/.test(x.details) && x.actor === 'Wayne' && x.inventory_before === 0 && x.inventory_after === 1), 'inventory change audited');
   assert.ok(after.audit.some(x => x.action === 'cancel' && x.inventory_before === 0 && x.inventory_after === 1));
   assert.ok(after.audit.some(x => x.action === 'restore'));
 });
@@ -364,13 +364,13 @@ test('manual close/reopen and banner toggle', async () => {
   assert.equal((await status()).bannerEnabled, false);
 });
 
-test('secure deletion + launch reset leaves 40 trees and zero registrations', async () => {
+test('secure deletion + launch reset leaves 60 trees and zero registrations', async () => {
   assert.equal((await admin('purge', { confirm: 'yes' })).status, 422);
   const r = await admin('purge', { confirm: 'DELETE ALL REGISTRATIONS', launchReset: true });
-  assert.equal(r.status, 200); assert.ok(r.body.deleted > 40);
+  assert.equal(r.status, 200); assert.ok(r.body.deleted > 60);
   assert.equal((await sql('SELECT count(*)::int n FROM dena_registrations'))[0].n, 0);
   const s = (await sql('SELECT * FROM dena_settings'))[0];
-  assert.equal(s.total_inventory, 40); assert.equal(s.registration_open, true); assert.equal(s.banner_enabled, true);
+  assert.equal(s.total_inventory, 60); assert.equal(s.registration_open, true); assert.equal(s.banner_enabled, true);
   assert.equal((await status()).open, true);
   const first = await reg();
   assert.equal(first.status, 201);
