@@ -226,6 +226,29 @@ footer{background:var(--ink);color:#bdb4a0;font-size:.88rem;padding:30px 0;text-
 footer a{color:var(--gold);text-decoration:none}footer a:hover{text-decoration:underline}
 footer .mark{color:var(--cream);justify-content:center;font-size:1.35rem;margin-bottom:6px}
 
+/* phones & tablets: center everything */
+@media (max-width:899px){
+  .hero .wrap>div:first-child,.drink figcaption,.about .wrap>div,.offer li,.split-art,.split-copy,.book-side,.form h3,.form .req-note{text-align:center}
+  .eyebrow,.based,.ctas,.quick,.chips{justify-content:center}
+  .eyebrow::after{content:"";width:28px;height:1px;background:var(--gold)}
+  .lead,.split-copy p,.hero .lead{margin-left:auto;margin-right:auto}
+  .drink .rule{margin-left:auto;margin-right:auto}
+  .book-side .card ul{list-style:none;padding:0}
+  .book-side .card li+li{margin-top:6px}
+  .split-art::after{display:none}
+  .based .dot{display:none}
+}
+@media (max-width:560px){
+  .ctas{flex-direction:column;align-items:center}
+  .ctas .btn{width:100%;max-width:340px}
+  .contact-card .ctas{flex-direction:row;flex-wrap:wrap}
+  .contact-card .ctas .btn{width:auto;flex:1 1 40%;max-width:none}
+  .contact-card .ctas .btn-gold{flex-basis:100%}
+  .quick{flex-direction:column;align-items:center;gap:10px}
+  .hero h1{font-size:2.35rem}
+  section{padding:56px 0}
+}
+
 /* scroll reveal (only when JS runs) */
 .js .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
 .js .rv.in{opacity:1;transform:none}
