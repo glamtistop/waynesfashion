@@ -288,6 +288,9 @@
           <div class="row" style="margin-top:10px"><button class="btn p" type="button" id="oSave">Save ornament details</button><button class="btn r" type="button" id="oUnsel">Remove as recipient</button></div>`
         : active ? `<p class="muted" style="margin:0 0 8px">${data.stats.ornamentsSelected} of ${data.stats.ornamentLimit} recipients selected.</p><button class="btn g" type="button" id="oSel" ${data.stats.ornamentsSelected >= data.stats.ornamentLimit ? 'disabled' : ''}>Select as ornament recipient</button>` : '<p class="muted">Canceled reservations can’t be selected.</p>'}
       </div>
+      ${active ? `<div class="sec"><h3>🔁 Move this tree to a new customer</h3><p class="muted" style="margin:0 0 8px">Marks this entry as <b>TEST</b> and adds the new customer as the newest registration (next #, signed up now) for <b>pickup</b>. <b>No emails are sent</b> — not to the customer, not to admins.</p>
+        <form id="xRep"><div class="g2">${inp('rFirst', 'First name', '')}${inp('rLast', 'Last name', '')}${inp('rEmail', 'Email', '', 'email')}${inp('rPhone', 'Phone', '', 'tel')}${inp('rZip', 'ZIP code', r.zip, 'text', 'inputmode="numeric" maxlength="5"')}</div>
+        <div style="margin-top:10px"><button class="btn p" type="submit">Move tree to new customer</button></div></form></div>` : ''}
       ${active ? `<div class="sec danger"><h3>Cancel reservation</h3><p class="muted" style="margin:0 0 8px">For duplicate or invalid reservations. The tree returns to inventory.</p>
         <div class="row"><input type="text" id="xReason" placeholder="Reason (e.g. duplicate household)" maxlength="300" style="flex:1 1 220px"><button class="btn rr" type="button" id="xCancel">Cancel reservation</button></div></div>` : ''}
       <div class="sec danger"><h3>Delete test entry</h3><p class="muted" style="margin:0 0 8px">Permanently removes this registration (for test or junk entries). Real customers should be canceled instead.</p>
@@ -309,6 +312,12 @@
       act('update', { id, fields: { firstName: q('#eFirst').value, lastName: q('#eLast').value, email: q('#eEmail').value, phone: q('#ePhone').value, zip: q('#eZip').value,
         method: q('#eMethod').value, street: delv ? q('#eStreet').value : '', unit: delv ? q('#eUnit').value : '', city: delv ? q('#eCity').value : '', state: delv ? q('#eState').value : '',
         deliveryZip: delv ? q('#eDZip').value : '', notes: q('#eNotes').value } }, 'Saved').catch(() => {});
+    };
+    if (q('#xRep')) q('#xRep').onsubmit = e => {
+      e.preventDefault();
+      const nf = { firstName: q('#rFirst').value, lastName: q('#rLast').value, email: q('#rEmail').value, phone: q('#rPhone').value, zip: q('#rZip').value };
+      if (!confirm(`Move this tree from #${r.id} ${r.first_name} ${r.last_name} to ${nf.firstName} ${nf.lastName}?\n#${r.id} will be marked TEST. No emails will be sent.`)) return;
+      api('replace', { id, fields: nf }).then(j => { toast(`✅ Changes saved — ${j.registration.first_name} ${j.registration.last_name} added as #${j.registration.id} (pickup). #${r.id} marked TEST. No emails sent.`); $('dlg').close(); return load(); }).catch(err => toast(err.message, true));
     };
     if (q('#xCancel')) q('#xCancel').onclick = () => { if (confirm(`Cancel reservation ${r.confirmation} for ${r.first_name} ${r.last_name}? The tree returns to inventory.`)) act('cancel', { id, reason: q('#xReason').value }, 'Reservation canceled — 1 tree returned to inventory').catch(() => {}); };
     q('#xDelete').onclick = () => {
