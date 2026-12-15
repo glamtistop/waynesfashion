@@ -352,6 +352,8 @@ test('selected people get the "ready for pickup" email; deliveries/canceled are 
   const got = sent.slice(before);
   assert.equal(got.length, 2);
   assert.ok(got.every(e => /ready for pickup/i.test(e.subject) && /2308 N\. Lincoln/.test(e.text)));
+  assert.ok(got.every(e => /213-936-1893/.test(e.text) && /Reply 1 if you need a tree stand \(\$10\) or 2/.test(e.text) && /estimated arrival time/.test(e.text)), 'text-back stand + arrival line');
+  assert.ok(got.every(e => e.html.includes('sms:+12139361893?&amp;body=') || e.html.includes('sms:+12139361893?&body=')), 'tap-to-text buttons');
   assert.deepEqual(got.map(e => e.to[0]).sort(), [a, b2].map(x => L.find(r => r.confirmation === x.confirmation).email).sort());
   const after = (await admin('list')).body;
   assert.ok(ids.every(id => after.registrations.find(r => r.id === id).ready_sent_at));

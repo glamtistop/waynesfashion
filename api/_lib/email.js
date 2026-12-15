@@ -72,13 +72,35 @@ function reservationUpdate(r) {
 }
 
 /* "Your tree is ready for pickup" — sent from the admin page to the people you select */
+/* Text-back line for the "ready for pickup" email: 1 = needs a stand, 2 = doesn't, plus arrival time. */
+const REPLY_PHONE = '213-936-1893', REPLY_SMS = '+12139361893';
+const smsLink = body => `sms:${REPLY_SMS}?&body=${encodeURIComponent(body)}`;
+function standReply(r) {
+  const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
+  const yes = smsLink(`1 - I need a tree stand ($10). Arriving around: \n${who}`);
+  const no = smsLink(`2 - I don't need a stand. Arriving around: \n${who}`);
+  const html = `<tr><td style="padding:8px 24px;">
+  <div style="background:#fff;border:2px solid ${RED};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
+    <div style="font-weight:bold;color:${RED};font-size:17px;">📲 Please text us right away: ${esc(REPLY_PHONE)}</div>
+    <div style="margin:6px 0 10px;">Reply <b>1</b> if you need a tree stand (<b>$10</b>) or <b>2</b> if you don’t — and your <b>estimated arrival time</b> for pickup.</div>
+    <a href="${yes}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;margin:0 6px 8px 0;">1 — I need a stand ($10)</a>
+    <a href="${no}" style="display:inline-block;background:#fff;color:${GREEN};border:2px solid ${GREEN};text-decoration:none;font-weight:bold;padding:9px 18px;border-radius:30px;margin:0 0 8px;">2 — No stand needed</a>
+    <div style="font-size:13px;color:#666;">Tapping a button opens a text to ${esc(REPLY_PHONE)} — add your arrival time and send. Or text it yourself: <a href="sms:${REPLY_SMS}" style="color:${RED};">${esc(REPLY_PHONE)}</a>.</div>
+  </div></td></tr>`;
+  const text = [`PLEASE TEXT US RIGHT AWAY: ${REPLY_PHONE}`, 'Reply 1 if you need a tree stand ($10) or 2 if you don\'t, plus your estimated arrival time for pickup.',
+    `Example: "1 - arriving around 3 PM - ${who}"`];
+  return { html, text };
+}
+
 function readyForPickup(r) {
+  const reply = standReply(r);
   const subject = `🎄 Your Christmas tree is ready for pickup! ${r.confirmation} — Christmas in DENA`;
   const html = shell(`
 <tr><td style="padding:22px 24px 6px;" align="center">
   <div style="font-family:Georgia,'Times New Roman',serif;font-size:25px;font-weight:bold;color:${GREEN};line-height:1.25;">🎄 YOUR CHRISTMAS TREE IS READY FOR PICKUP!</div>
   <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)}, great news — your free Christmas tree is ready. Come pick it up during pickup hours.</p>
 </td></tr>
+${reply.html}
 <tr><td style="padding:6px 24px 4px;">
   <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;">
     <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">📍 PICKUP LOCATION</div>
@@ -96,15 +118,16 @@ function readyForPickup(r) {
   </table>
 </td></tr>
 <tr><td style="padding:12px 24px 6px;font-size:15px;line-height:1.5;">
-  Please show your <b>confirmation number</b> when you arrive. <b style="color:${GREEN};">Stands &amp; water bowls</b> are available on-site for purchase and installation, if needed.
+  Please show your <b>confirmation number</b> when you arrive. <b style="color:${GREEN};">Stands ($10) &amp; water bowls</b> are available on-site, if needed.
 </td></tr>
 <tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Questions? Call <a href="tel:6263609820" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
 </td></tr>`, { preheader: `Your tree is ready — pick it up at ${EVENT.pickupAddress}, ${EVENT.pickupHours}` });
   const text = ['YOUR CHRISTMAS TREE IS READY FOR PICKUP!', '', `Hi ${r.first_name}, great news — your free Christmas tree is ready. Come pick it up during pickup hours.`, '',
+    ...reply.text, '',
     `PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, `Directions: ${EVENT.directionsUrl}`, '',
-    `Confirmation #: ${r.confirmation} (please show it when you arrive)`, 'Stands & water bowls are available on-site for purchase and installation, if needed.', '',
+    `Confirmation #: ${r.confirmation} (please show it when you arrive)`, 'Stands ($10) & water bowls are available on-site, if needed.', '',
     `Questions? Call ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
