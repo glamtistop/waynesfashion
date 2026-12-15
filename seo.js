@@ -23,7 +23,7 @@
     const list = [
       { path: '/', h1: s.name + ' — ' + s.slogan, kind: 'home',
         title: "Wayne's Fashion | Altadena Clothing, Screen Printing, Hats & Christmas Trees",
-        desc: "Wayne's Fashion, 2308 N Lincoln Ave, Altadena — Levi's, Pro Club, sweat suits, graphic tees, dresses, purses, perfume & cologne, hats, music USB drives, screen printing, UV & 3D printing and Christmas trees. Since 1978." },
+        desc: "Wayne's Fashion, 2308 N Lincoln Ave, Altadena — Levi's, Pro Club, sweat suits, 2-piece outfits, graphic tees, dresses, purses, perfume & cologne, hats, Bluetooth speakers, music USB drives, screen printing, UV & 3D printing and Christmas trees. Since 1978." },
       { path: '/shop/', h1: 'Everything We Offer', kind: 'shop',
         title: "Shop All Departments | Clothing, Custom Printing & More in Altadena | Wayne's Fashion",
         desc: "Every department at Wayne's Fashion in Altadena: clothing, sportswear, hats, socks, accessories, music and speakers, screen printing, UV and 3D printing, and seasonal Christmas trees. Inquire or request a quote." }
