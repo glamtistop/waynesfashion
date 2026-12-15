@@ -37,7 +37,7 @@ function validateRegistration(b) {
     firstName: clean(b.firstName, 50), lastName: clean(b.lastName, 50), email: clean(b.email, 254).toLowerCase(),
     phoneRaw: clean(b.phone, 30), zip: clean(b.zip, 10), method: b.method === 'delivery' ? 'delivery' : 'pickup',
     street: clean(b.street, 120), unit: clean(b.unit, 30), city: clean(b.city, 60), state: clean(b.state, 30), deliveryZip: clean(b.deliveryZip, 10),
-    needsStand: b.needsStand === 'yes' || b.needsStand === true, standAck: b.standAck === true || b.standAck === 'true' || b.standAck === 'on',
+    needsStand: b.needsStand === 'yes' || b.needsStand === 'bowl' || b.needsStand === true, standBowl: b.needsStand === 'bowl', standAck: b.standAck === true || b.standAck === 'true' || b.standAck === 'on',
     acknowledged: b.acknowledged === true || b.acknowledged === 'true' || b.acknowledged === 'on'
   };
   if (!v.firstName) errors.firstName = 'Please enter your first name.';
@@ -60,9 +60,9 @@ function validateRegistration(b) {
     else if (!/^(ca|calif\.?|california)$/i.test(v.state)) errors.state = 'Delivery is only available in Altadena and nearby California communities.';
     if (!v.deliveryZip) errors.deliveryZip = 'Please enter the delivery ZIP code.';
     else if (!/^\d{5}(-\d{4})?$/.test(v.deliveryZip)) errors.deliveryZip = 'Please enter a valid 5-digit ZIP code.';
-    if (b.needsStand !== 'yes' && b.needsStand !== 'no' && typeof b.needsStand !== 'boolean') errors.needsStand = 'Please tell us if you need a tree stand.';
-    else if (v.needsStand && !v.standAck) errors.standAck = 'Please check the box to confirm you will pay $10 for the stand upon delivery.';
-  } else v.needsStand = false;
+    if (!['yes', 'bowl', 'no'].includes(b.needsStand) && typeof b.needsStand !== 'boolean') errors.needsStand = 'Please tell us if you need a tree stand.';
+    else if (v.needsStand && !v.standAck) errors.standAck = `Please check the box to confirm you will pay ${v.standBowl ? '$15 for the stand + water bowl' : '$10 for the stand'} upon delivery.`;
+  } else { v.needsStand = false; v.standBowl = false; }
   if (!v.acknowledged) errors.acknowledged = 'Please check the box to confirm you understand the giveaway terms.';
   v.zip = v.zip.slice(0, 5); v.deliveryZip = v.deliveryZip.slice(0, 5);
   if (v.method === 'delivery') v.state = 'CA';
