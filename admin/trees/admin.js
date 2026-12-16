@@ -150,14 +150,17 @@
   ['q', 'fMethod', 'fRes', 'fFul', 'fOrn', 'fEm'].forEach(id => $(id).addEventListener('input', renderRows));
 
   /* ---------- Select names → "your tree is ready for pickup" email ---------- */
-  function canReady(r) { return r.reservation_status === 'active' && r.method === 'pickup' && !r.no_email; }
+  function canReady(r) { return r.reservation_status === 'active' && !r.no_email; }  // selectable; the ready email itself goes to pickups only
   function selBar() {
     const valid = new Set(data.registrations.filter(canReady).map(r => r.id));
     [...selected].forEach(id => { if (!valid.has(id)) selected.delete(id); });
     const n = selected.size;
     $('selCount').textContent = n ? `${n} selected` : 'Tick the box next to names to select them';
-    $('readyBtn').disabled = !n;
-    $('readyBtn').textContent = n ? `📧 Email ${n} selected: tree ready for pickup` : '📧 Email selected: tree ready for pickup';
+    const np = [...selected].filter(id => (data.registrations.find(r => r.id === id) || {}).method === 'pickup').length;
+    $('readyBtn').disabled = !np;
+    $('readyBtn').textContent = np ? `📧 Email ${np} selected: tree ready for pickup` : '📧 Email selected: tree ready for pickup';
+    $('recvBtn').disabled = !n;
+    $('recvBtn').textContent = n ? `✉️ Send ${n} selected “we received your reservation” email` : '✉️ Send “we received your reservation” email';
     $('selClear').hidden = !n;
   }
   $('rows').addEventListener('change', e => {
@@ -168,8 +171,21 @@
   });
   $('selAll').onchange = () => { filtered().filter(canReady).forEach(r => $('selAll').checked ? selected.add(r.id) : selected.delete(r.id)); renderRows(); };
   $('selClear').onclick = () => { selected.clear(); renderRows(); };
-  $('readyBtn').onclick = async () => {
+  $('recvBtn').onclick = async () => {
     const people = data.registrations.filter(r => selected.has(r.id));
+    if (!people.length) return;
+    const names = people.slice(0, 12).map(r => '• ' + r.first_name + ' ' + r.last_name).join('\n') + (people.length > 12 ? `\n…and ${people.length - 12} more` : '');
+    if (!confirm(`Email ${people.length} ${people.length === 1 ? 'person' : 'people'}: “We got your reservation! We will email you when your tree is ready for pickup.”\n(includes pickup details, stand prices and 310-936-1893)\n\n${names}\n\nSend now?`)) return;
+    $('recvBtn').disabled = true; $('recvBtn').textContent = 'Sending…';
+    try {
+      const j = await api('send_received', { ids: people.map(r => r.id) });
+      if (j.sent) selected.clear();
+      toast(j.failed ? `Sent ${j.sent}; ${j.failed} could not be sent${j.error ? ' — ' + j.error : ''}` : `✅ “We received your reservation” email sent to ${j.sent} ${j.sent === 1 ? 'person' : 'people'}`, !!j.failed, !j.failed);
+    } catch (er) { toast(er.message, true); }
+    await load().catch(() => {});
+  };
+  $('readyBtn').onclick = async () => {
+    const people = data.registrations.filter(r => selected.has(r.id) && r.method === 'pickup');
     if (!people.length) return;
     const again = people.filter(r => r.ready_sent_at).length;
     const names = people.slice(0, 12).map(r => '• ' + r.first_name + ' ' + r.last_name).join('\n') + (people.length > 12 ? `\n…and ${people.length - 12} more` : '');

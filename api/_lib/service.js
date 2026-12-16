@@ -377,6 +377,25 @@ async function adminSendUpdate(resend, actor) {
 }
 
 /* Email the selected people that their tree is ready for pickup (active pickup reservations only). */
+/* Selected people get the "We got your reservation — we'll email you when your tree is ready" email (pickup and delivery). */
+async function adminSendReceived(ids, actor) {
+  const list = (Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
+  if (!list.length) throw Object.assign(new Error('Select at least one person.'), { status: 422 });
+  const rows = (await query('SELECT * FROM dena_registrations WHERE id = ANY($1::int[]) ORDER BY id', [list])).rows;
+  const ok = rows.filter(r => r.reservation_status === 'active' && !r.no_email);
+  const skipped = rows.length - ok.length;
+  let sent = 0, failed = 0, error = null;
+  for (let i = 0; i < ok.length; i += 100) {
+    const chunk = ok.slice(i, i + 100);
+    const res = await mail.sendBatch(chunk.map(r => ({ to: r.email, msg: mail.reservationUpdate(r) })));
+    if (res.status === 'sent') { sent += chunk.length; await query('UPDATE dena_registrations SET update_sent_at = now() WHERE id = ANY($1::int[])', [chunk.map(r => r.id)]); }
+    else { failed += chunk.length; error = res.status === 'not_configured' ? 'Email is not set up (RESEND_API_KEY).' : res.error; }
+  }
+  if (sent || failed) await tx(c => audit(c, actor, 'received_email', null, null, null,
+    `"We got your reservation" email: ${sent} sent${failed ? ', ' + failed + ' failed' : ''} — ${ok.map(r => r.confirmation).join(', ')}`.slice(0, 2000)));
+  return { ok: !failed, sent, failed, skipped, error };
+}
+
 async function adminSendReady(ids, actor) {
   const list = (Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
   if (!list.length) throw Object.assign(new Error('Select at least one person.'), { status: 422 });
@@ -606,5 +625,5 @@ async function exportCsv(type) {
   return '﻿' + [cols.map(c => csvCell(c[0])).join(','), ...rows.map(r => cols.map(c => csvCell(c[1](r))).join(','))].join('\r\n') + '\r\n';
 }
 
-module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminNoEmail, adminRetryFailed, adminDelete, adminSendUpdate, adminSendReady, adminRestore, adminSetInventory,
+module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminNoEmail, adminRetryFailed, adminDelete, adminSendUpdate, adminSendReady, adminSendReceived, adminRestore, adminSetInventory,
   adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, driverToken, driverOk, driverData, driverDelivered, driverCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };

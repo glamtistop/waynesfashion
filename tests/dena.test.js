@@ -471,6 +471,20 @@ test('email checks: bad domains rejected, provider-rejected address not processe
   assert.equal(sent.filter(m => JSON.stringify(m).includes('sandbox403@')).length, 0, 'never in email-everyone');
 });
 
+test('selected people get the "we received your reservation" email (pickup + delivery), with 310 number and stand prices', async () => {
+  const L = (await admin('list')).body.registrations.filter(r => r.reservation_status === 'active' && !r.no_email);
+  const p = L.find(r => r.method === 'pickup'), d = L.find(r => r.method === 'delivery');
+  const canceled = (await admin('list')).body.registrations.find(r => r.reservation_status === 'canceled');
+  sent.length = 0;
+  const j = (await admin('send_received', { ids: [p.id, d.id, ...(canceled ? [canceled.id] : [])] })).body;
+  assert.equal(j.sent, 2); assert.equal(j.skipped, canceled ? 1 : 0);
+  const pm = sent.find(m => JSON.stringify(m.to).includes(p.email)), dm = sent.find(m => JSON.stringify(m.to).includes(d.email));
+  assert.match(pm.text, /We got your reservation! We will email you when your tree is ready for pickup/);
+  assert.match(pm.text, /310-936-1893/); assert.match(pm.text, /Tree stand \$10, or stand \+ water bowl \$15/); assert.match(pm.text, /2308 N\. Lincoln/);
+  assert.match(dm.text, /schedule your delivery/); assert.match(dm.text, /\$15 — paid upon delivery/);
+  assert.equal((await admin('send_received', { ids: [] })).status, 422);
+});
+
 test('delete one test registration frees its tree', async () => {
   const r = (await reg({ firstName: 'Nandi', lastName: 'Testcase' })).body.registration;
   const before = (await admin('list')).body;
