@@ -66,11 +66,10 @@
   function render() {
     const s = data.stats, st = data.settings;
     const tiles = [
-      ['Total Christmas tree inventory', s.totalInventory, 'hl'], ['Confirmed reservations', s.confirmed], ['Remaining Christmas trees', s.remaining, s.remaining <= 5 ? 'warn hl' : 'hl'],
-      ['Pickup requests', s.pickupRequests], ['Delivery requests', s.deliveryRequests], ['Completed pickups', s.completedPickups], ['Completed deliveries', s.completedDeliveries],
+      ['Total Christmas tree inventory', s.totalInventory, 'hl'], ['Confirmed reservations', s.confirmed],
+      ['Delivery requests', s.deliveryRequests], ['Completed pickups', s.completedPickups], ['Completed deliveries', s.completedDeliveries],
       ['Custom ornament recipients selected', `${s.ornamentsSelected} of ${s.ornamentLimit}`]
     ];
-    if (s.canceled) tiles.push(['Canceled reservations — tap to see who', s.canceled, 'tap', 'canceled']);
     if (s.emailFailures) tiles.push(['Confirmation emails failed — tap to see who', s.emailFailures, 'warn tap', 'failed']);
     $('retryBar').hidden = !s.emailFailures;
     $('retryBtn').textContent = `📧 Retry all ${s.emailFailures} failed confirmation email${s.emailFailures === 1 ? '' : 's'}`;
