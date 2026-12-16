@@ -19,7 +19,7 @@
   /* message after saving a fulfillment change; pickups/deliveries email the admins automatically */
   function savedMsg(r, status, j) {
     const name = `${r.first_name} ${r.last_name}`, done = status === 'picked_up' || status === 'delivered';
-    const mail = !done ? '' : j.email === 'sent' ? ' Admins emailed.' : j.email ? ' (Admin email could not be sent.)' : '';
+    const mail = '';
     toast(`✅ Changes saved — ${name}: ${FUL[status]}.${mail}`, false, true);
   }
 
@@ -212,7 +212,7 @@
     const word = r.method === 'delivery' ? 'delivered' : 'picked up', name = `${r.first_name} ${r.last_name}`;
     const status = cb.checked ? (r.method === 'delivery' ? 'delivered' : 'picked_up')
       : (r.method === 'delivery' ? (r.delivery_scheduled_for ? 'delivery_scheduled' : 'delivery_requested') : 'awaiting_pickup');
-    if (!confirm(cb.checked ? `Mark ${name} (${r.confirmation}) as ${word}?\nAn email will be sent to the admins.` : `Undo — mark ${name} as NOT ${word}?`)) { cb.checked = !cb.checked; return; }
+    if (!confirm(cb.checked ? `Mark ${name} (${r.confirmation}) as ${word}?` : `Undo — mark ${name} as NOT ${word}?`)) { cb.checked = !cb.checked; return; }
     cb.disabled = true;
     try {
       const j = await api('fulfillment', { id: r.id, status });
@@ -338,7 +338,7 @@
     D.querySelectorAll('[data-ful]').forEach(b => b.onclick = () => {
       const s = b.dataset.ful;
       if (s === 'delivery_scheduled' && !q('#xSched').value.trim()) { toast('Enter the delivery date & time first.', true); return q('#xSched').focus(); }
-      if ((s === 'picked_up' || s === 'delivered') && r.fulfillment_status !== s && !confirm(`Mark ${r.first_name} ${r.last_name} as ${FUL[s].toLowerCase()}?\nAn email will be sent to the admins.`)) return;
+      if ((s === 'picked_up' || s === 'delivered') && r.fulfillment_status !== s && !confirm(`Mark ${r.first_name} ${r.last_name} as ${FUL[s].toLowerCase()}?`)) return;
       api('fulfillment', { id, status: s, scheduledFor: q('#xSched') ? q('#xSched').value : undefined })
         .then(j => { savedMsg(r, s, j); return load(); }).catch(e => toast(e.message, true));
     });

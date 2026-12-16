@@ -263,12 +263,8 @@ async function adminSetFulfillment(id, status, actor, scheduledFor) {
     await audit(c, actor, 'status', r.id, null, null, `${r.confirmation}: ${FULFILL_LABEL[r.fulfillment_status]} → ${FULFILL_LABEL[status]}${status === 'delivery_scheduled' ? ' (' + sched + ')' : ''}`);
     return { ok: true, registration: adminRow(row), row };
   });
-  // Email the admins when a tree is checked off as picked up / delivered (never blocks the update)
-  let email = null;
-  if (['picked_up', 'delivered'].includes(status) && before !== status) {
-    email = (await mail.sendAdmin(mail.adminFulfilled(out.row, actor)).catch(() => ({ status: 'failed' }))).status;
-  }
-  return { ok: true, registration: out.registration, email };
+  // Picked up / delivered is recorded on the admin page only — no emails are sent.
+  return { ok: true, registration: out.registration, email: null };
 }
 
 async function adminContacted(id, contacted, actor) {

@@ -311,16 +311,15 @@ test('ornament recipients: max 10, even with simultaneous selections; notificati
   assert.equal(list.ornamentsSelected, 10); assert.equal(list.ornamentLimit, 10);
 });
 
-test('check off picked up emails the admins; undo works; renewed session cookie', async () => {
+test('check off picked up is saved without emails; undo works; renewed session cookie', async () => {
   const st0 = (await admin('list')).body.stats; await admin('inventory', { total: st0.totalInventory + 5, reason: 'test room' });
   const rr = await reg(); assert.ok(rr.body.registration, JSON.stringify(rr.body)); const r = rr.body.registration;
   const id = (await admin('list')).body.registrations.find(x => x.confirmation === r.confirmation).id;
   const res = await admin('fulfillment', { id, status: 'picked_up' });
   assert.equal(res.body.registration.fulfillment_status, 'picked_up');
   assert.match(res.headers.get('set-cookie') || '', /dena_admin=/, 'session renewed while in use');
-  const m = await emailsWhere(e => /Tree picked up/.test(e.subject) && e.subject.includes(r.confirmation));
-  assert.equal(m.length, 1); assert.ok(m[0].to.includes('nelsonfashionfactory@gmail.com'));
-  assert.equal((await admin('fulfillment', { id, status: 'picked_up' })).body.email, null, 'no duplicate email');
+  assert.equal(res.body.email, null);
+  assert.equal((await emailsWhere(e => /Tree picked up/.test(e.subject) && e.subject.includes(r.confirmation), 300)).length, 0, 'no email on pickup');
   assert.equal((await admin('fulfillment', { id, status: 'awaiting_pickup' })).body.registration.fulfillment_status, 'awaiting_pickup');
 });
 
@@ -378,8 +377,7 @@ test('delivery driver link: read-only data, CSV, mark delivered; bad/old links r
   const before = sent.length;
   const m = await post('/api/trees/driver', { k: tok, action: 'delivered', id: del.id });
   assert.equal(m.status, 200); assert.equal(m.body.status, 'delivered');
-  const em = await emailsWhere(e => /Tree delivered/.test(e.subject) && e.subject.includes(del.confirmation));
-  assert.ok(em.length >= 1 && sent.length > before, 'admins emailed');
+  assert.equal((await emailsWhere(e => /Tree delivered/.test(e.subject) && e.subject.includes(del.confirmation), 300)).length, 0, 'no email on delivered');
   const pick = d.registrations.find(r => r.method === 'pickup');
   assert.equal((await post('/api/trees/driver', { k: tok, action: 'delivered', id: pick.id })).status, 422, 'cannot touch pickups');
   assert.equal((await post('/api/trees/driver', { k: tok, action: 'cancel', id: del.id })).status, 400, 'no other actions');
