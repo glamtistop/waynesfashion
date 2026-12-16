@@ -621,15 +621,14 @@ async function driverData() {
   const [regs, settings] = await Promise.all([query(`SELECT * FROM dena_registrations WHERE reservation_status = 'active' ORDER BY id`), query('SELECT * FROM dena_settings WHERE id = 1')]);
   const s = settings.rows[0], act = regs.rows;
   return {
-    stats: { totalInventory: s.total_inventory, confirmed: act.length, remaining: s.total_inventory - act.length,
+    stats: { totalInventory: s.total_inventory, confirmed: act.length,
       completedPickups: act.filter(r => r.fulfillment_status === 'picked_up').length,
       deliveryRequests: act.filter(r => r.method === 'delivery').length,
-      completedDeliveries: act.filter(r => r.fulfillment_status === 'delivered').length,
-      readyEmailsSent: act.filter(r => r.ready_sent_at).length },
+      completedDeliveries: act.filter(r => r.fulfillment_status === 'delivered').length },
     registrations: act.map(r => ({ id: r.id, confirmation: r.confirmation, name: `${r.first_name} ${r.last_name}`, phone: r.phone, zip: r.zip, method: r.method,
       address: r.method === 'delivery' ? mail.fullAddress(r) : '', mapsLink: r.method === 'delivery' ? mail.mapsLink(r) : '',
       distance: r.distance_miles, needsStand: !!r.needs_stand, standBowl: !!r.stand_bowl, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], scheduledFor: r.delivery_scheduled_for,
-      readySentAt: r.ready_sent_at, fulfilledAt: r.fulfilled_at })),
+      fulfilledAt: r.fulfilled_at })),
     messages: { everyone: mail.PICKUP_CONTACT }
   };
 }

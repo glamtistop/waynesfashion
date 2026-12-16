@@ -26,10 +26,9 @@
 
   function render() {
     const s = data.stats;
-    const tiles = [['Total tree inventory', s.totalInventory, 'hl'], ['Reserved', s.confirmed], ['Remaining', s.remaining, 'hl'], ['Completed pickups', s.completedPickups],
-      ['Delivery requests', s.deliveryRequests], ['Delivered', s.completedDeliveries], ['“Tree is ready” emails sent', s.readyEmailsSent]];
+    const tiles = [['Total tree inventory', s.totalInventory, 'hl'], ['Reserved', s.confirmed], ['Completed pickups', s.completedPickups],
+      ['Delivery requests', s.deliveryRequests], ['Delivered', s.completedDeliveries]];
     $('stats').innerHTML = tiles.map(([l, n, c]) => `<div class="stat ${c || ''}"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('');
-    $('everyoneMsg').textContent = '📣 ' + (data.messages.everyone || '');
     renderDeliveries(); renderCustomers();
   }
 
@@ -56,12 +55,10 @@
   function renderCustomers() {
     const q = $('q').value.trim().toLowerCase(), qd = q.replace(/\D/g, '');
     let list = data.registrations;
-    if (cTab === 'ready') list = list.filter(r => r.readySentAt);
     if (q) list = list.filter(r => { const h = [r.name, r.phone, r.zip, r.confirmation, r.address].join(' ').toLowerCase(); return q.split(/\s+/).every(w => h.includes(w)) || (qd.length >= 3 && String(r.phone).replace(/\D/g, '').includes(qd)); });
-    $('customers').innerHTML = list.length ? list.map(r => `<div class="cl"><div><b>${esc(r.name)}</b><br><span class="muted">${esc(r.confirmation)} · ZIP ${esc(r.zip)}</span>
-      ${r.readySentAt ? `<br><span class="rdy">✉ “Tree is ready” email sent ${esc(fmt(r.readySentAt))}</span>` : ''}</div>
+    $('customers').innerHTML = list.length ? list.map(r => `<div class="cl"><div><b>${esc(r.name)}</b><br><span class="muted">${esc(r.confirmation)} · ZIP ${esc(r.zip)}</span></div>
       <div style="text-align:right"><a href="${esc(tel(r.phone))}">${esc(r.phone)}</a><br><span class="pill ${r.method === 'delivery' ? (r.status === 'delivered' ? 'p-done' : 'p-req') : (r.status === 'picked_up' ? 'p-done' : 'p-pick')}">${r.method === 'delivery' ? '🚚' : '🎄'} ${esc(r.statusLabel)}</span></div></div>`).join('')
-      : `<p class="muted">${q ? 'No one matches.' : cTab === 'ready' ? 'No “tree is ready” emails sent yet.' : 'No registrations yet.'}</p>`;
+      : `<p class="muted">${q ? 'No one matches.' : 'No registrations yet.'}</p>`;
   }
 
   async function mark(id, undo) {
@@ -78,12 +75,9 @@
 
   $('deliveries').addEventListener('click', e => { const b = e.target.closest('[data-del],[data-undo]'); if (b) mark(+(b.dataset.del || b.dataset.undo), !!b.dataset.undo); });
   $('dTabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; dTab = b.dataset.t; $('dTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderDeliveries(); });
-  $('cTabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; cTab = b.dataset.t; $('cTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderCustomers(); });
   $('q').addEventListener('input', () => data && renderCustomers());
   $('refresh').onclick = () => load(true);
   $('csv').href = API + '&csv=1';
-  $('pvUpdate').href = API + '&preview=update';
-  $('pvReady').href = API + '&preview=ready';
   $('share').onclick = async () => {
     const url = 'https://waynesfashion.com/trees';
     if (navigator.share) { try { await navigator.share({ title: 'Christmas in DENA — Free Christmas Trees', url }); return; } catch { return; } }
