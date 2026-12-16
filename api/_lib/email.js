@@ -84,20 +84,34 @@ const REPLY_PHONE = '310-936-1893', REPLY_SMS = '+13109361893';
 const smsLink = body => `sms:${REPLY_SMS}?&body=${encodeURIComponent(body)}`;
 function standReply(r) {
   const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
-  const yes = smsLink(`1 - I need a tree stand ($10). Arriving around: \n${who}`);
-  const no = smsLink(`2 - I don't need a stand. Arriving around: \n${who}`);
+  const none = smsLink(`1 - I don't need a stand. Arriving around: \n${who}`);
+  const stand = smsLink(`2 - I need a tree stand ($10). Arriving around: \n${who}`);
   const bowl = smsLink(`3 - I need a stand + water bowl ($15). Arriving around: \n${who}`);
   const html = `<tr><td style="padding:8px 24px;">
   <div style="background:#fff;border:2px solid ${RED};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
     <div style="font-weight:bold;color:${RED};font-size:17px;">📲 Please text us right away: ${esc(REPLY_PHONE)}</div>
-    <div style="margin:6px 0 10px;">Reply <b>1</b> for a tree stand (<b>$10</b>), <b>3</b> for a stand + water bowl (<b>$15</b>), or <b>2</b> if you don’t need one — and your <b>estimated arrival time</b> for pickup.</div>
-    <a href="${yes}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;margin:0 6px 8px 0;">1 — I need a stand ($10)</a>
-    <a href="${no}" style="display:inline-block;background:#fff;color:${GREEN};border:2px solid ${GREEN};text-decoration:none;font-weight:bold;padding:9px 18px;border-radius:30px;margin:0 6px 8px 0;">2 — No stand needed</a>
-    <a href="${bowl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;margin:0 0 8px;">3 — Stand + water bowl ($15)</a>
+    <div style="margin:6px 0 10px;">Reply <b>1</b> if you don’t need a stand, <b>2</b> for a tree stand (<b>$10</b>), or <b>3</b> for a stand + water bowl (<b>$15</b>) — and your <b>estimated arrival time</b> for pickup.</div>
+    <a href="${none}" style="display:inline-block;background:#fff;color:${GREEN};border:2px solid ${GREEN};text-decoration:none;font-weight:bold;padding:9px 18px;border-radius:30px;margin:0 6px 8px 0;">1 — I don’t need a stand</a>
+    <a href="${stand}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;margin:0 6px 8px 0;">2 — Stand ($10)</a>
+    <a href="${bowl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;margin:0 0 8px;">3 — Stand &amp; water bowl ($15)</a>
     <div style="font-size:13px;color:#666;">Tapping a button opens a text to ${esc(REPLY_PHONE)} — add your arrival time and send. Or text it yourself: <a href="sms:${REPLY_SMS}" style="color:${RED};">${esc(REPLY_PHONE)}</a>.</div>
   </div></td></tr>`;
-  const text = [`PLEASE TEXT US RIGHT AWAY: ${REPLY_PHONE}`, 'Reply 1 for a tree stand ($10), 3 for a stand + water bowl ($15), or 2 if you don\'t need one, plus your estimated arrival time for pickup.',
-    `Example: "1 - arriving around 3 PM - ${who}"`];
+  const text = [`PLEASE TEXT US RIGHT AWAY: ${REPLY_PHONE}`, 'Reply 1 if you don\'t need a stand, 2 for a tree stand ($10), or 3 for a stand & water bowl ($15), plus your estimated arrival time for pickup.',
+    `Example: "2 - arriving around 3 PM - ${who}"`];
+  return { html, text };
+}
+
+/* "Can't make pickup? Switch to delivery" block (scheduled-pickup notices) */
+function deliveryOption(r) {
+  const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
+  const link = smsLink(`DELIVERY - I can't pick up. Please switch my tree to delivery.\nMy address: \n${who}`);
+  const html = `<tr><td style="padding:8px 24px;">
+  <div style="background:${CREAM};border:2px solid ${GREEN};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
+    <div style="font-weight:bold;color:${GREEN};font-size:17px;">🚚 Can’t make it to pickup? We offer delivery!</div>
+    <div style="margin:6px 0 10px;">If you aren’t available to pick up your tree, please text us right away at <b>${esc(REPLY_PHONE)}</b> to have your pickup switched to delivery. Include your delivery address, and our driver will contact you to schedule a time.</div>
+    <a href="${link}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;">Text us: switch me to delivery</a>
+  </div></td></tr>`;
+  const text = ['CAN\'T MAKE IT TO PICKUP? WE OFFER DELIVERY!', `If you aren't available to pick up your tree, please text us right away at ${REPLY_PHONE} to have your pickup switched to delivery. Include your delivery address, and our driver will contact you to schedule a time.`];
   return { html, text };
 }
 
@@ -159,7 +173,7 @@ function pickupNotice(r, kind, now = new Date()) {
   const k = PICKUP_NOTICE[kind];
   if (!k) throw new Error('Unknown pickup notice: ' + kind);
   const day = laDate(k.days, now);
-  const reply = standReply(r);
+  const reply = standReply(r), deliv = deliveryOption(r);
   const subject = kind === 'today'
     ? `🎄 Your Christmas tree is ready for pickup today after 1:30 PM — ${r.confirmation}`
     : `🎄 Pickup update: your Christmas tree will be ready tomorrow at 12:00 PM — ${r.confirmation}`;
@@ -184,6 +198,7 @@ function pickupNotice(r, kind, now = new Date()) {
     <b>If you would like a stand, please let us know before you arrive</b> so we can have it ready for you.
   </div></td></tr>
 ${reply.html}
+${deliv.html}
 <tr><td style="padding:8px 24px;">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
     ${row('Name', esc(r.first_name + ' ' + r.last_name))}
@@ -201,7 +216,7 @@ ${reply.html}
   const text = [SPONSOR.toUpperCase(), '', k.headline, '', `Hi ${r.first_name},`, '', k.intro(day), '',
     `PICKUP TIME: ${day} — ${k.after}`, `PICKUP LOCATION: ${EVENT.pickupAddress}`, `Directions: ${EVENT.directionsUrl}`, '',
     'TREE STANDS: Tree stand $10, or stand + water bowl $15 — available on-site, with installation if needed. If you would like a stand, please let us know before you arrive so we can have it ready for you.', '',
-    ...reply.text, '',
+    ...reply.text, '', ...deliv.text, '',
     `Confirmation #: ${r.confirmation} (please show it when you arrive)`, '',
     `Questions? Call or text ${REPLY_PHONE}.`, '', `${SPONSOR} • Wayne’s Fashion • Print Queen 3D`].join('\n');
   return { subject, html, text };
