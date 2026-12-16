@@ -514,6 +514,40 @@ async function adminRetryFailed(actor) {
   return { ok: !failed, sent, failed, error: lastError };
 }
 
+/* Mark one customer's email as received (e.g. sent by hand or confirmed by phone) — clears the "failed" mark. */
+async function adminEmailOk(id, actor) {
+  return tx(async c => {
+    const r = await getRow(c, id);
+    const row = (await c.query(`UPDATE dena_registrations SET email_status='sent', email_error=NULL, update_sent_at=COALESCE(update_sent_at, now()), updated_at=now() WHERE id=$1 RETURNING *`, [r.id])).rows[0];
+    await audit(c, actor, 'email_ok', r.id, null, null, `${r.confirmation}: email marked as received`);
+    return { ok: true, registration: adminRow(row) };
+  });
+}
+
+/* Clear "failed" marks for everyone the email service shows as delivered (any Christmas in DENA email to that address). */
+async function adminSyncEmails(actor) {
+  const c = config();
+  if (!c.resendKey) throw Object.assign(new Error('Email is not set up (RESEND_API_KEY).'), { status: 409 });
+  const delivered = new Set();
+  let after = null;
+  for (let page = 0; page < 10; page++) {
+    const url = (process.env.RESEND_API_URL || 'https://api.resend.com/emails') + '?limit=100' + (after ? '&after=' + encodeURIComponent(after) : '');
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + c.resendKey } });
+    if (!res.ok) throw Object.assign(new Error(`Could not read the email log (HTTP ${res.status}).`), { status: 502 });
+    const j = await res.json();
+    const list = Array.isArray(j.data) ? j.data : [];
+    for (const e of list) if (['delivered', 'opened', 'clicked'].includes(String(e.last_event || '').toLowerCase())) (e.to || []).forEach(t => delivered.add(String(t).toLowerCase().trim()));
+    if (!j.has_more || !list.length) break;
+    after = list[list.length - 1].id;
+  }
+  const rows = (await query(`SELECT * FROM dena_registrations WHERE email_status <> 'sent' AND NOT no_email`)).rows.filter(r => delivered.has(String(r.email).toLowerCase()));
+  if (rows.length) {
+    await query(`UPDATE dena_registrations SET email_status='sent', email_error=NULL, update_sent_at=COALESCE(update_sent_at, now()), updated_at=now() WHERE id = ANY($1::int[])`, [rows.map(r => r.id)]);
+    await tx(cn => audit(cn, actor, 'email_sync', null, null, null, `Failed marks cleared (delivered per email log): ${rows.map(r => r.confirmation).join(', ')}`.slice(0, 2000)));
+  }
+  return { ok: true, cleared: rows.length, names: rows.map(r => r.first_name + ' ' + r.last_name) };
+}
+
 async function adminResend(id, actor) {
   const r = (await query('SELECT * FROM dena_registrations WHERE id=$1', [+id])).rows[0];
   if (!r) throw Object.assign(new Error('Registration not found.'), { status: 404 });
@@ -618,5 +652,5 @@ async function exportCsv(type) {
   return '﻿' + [cols.map(c => csvCell(c[0])).join(','), ...rows.map(r => cols.map(c => csvCell(c[1](r))).join(','))].join('\r\n') + '\r\n';
 }
 
-module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminNoEmail, adminRetryFailed, adminDelete, adminSendUpdate, adminSendReady, adminSendReceived, adminRestore, adminSetInventory,
+module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminNoEmail, adminRetryFailed, adminEmailOk, adminSyncEmails, adminDelete, adminSendUpdate, adminSendReady, adminSendReceived, adminRestore, adminSetInventory,
   adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, driverToken, driverOk, driverData, driverDelivered, driverCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };

@@ -24,6 +24,11 @@ function mockServer() {
         if (failEmails) { res.writeHead(500); return res.end('{"message":"boom"}'); }
         sent.push(...JSON.parse(b)); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"data":[]}');
       }
+      if (u.pathname === '/emails' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ object: 'list', has_more: false, data: [
+          { id: 'e1', to: ['synced.ok@example.com'], last_event: 'delivered' }, { id: 'e2', to: ['still.bad@example.com'], last_event: 'bounced' }] }));
+      }
       if (u.pathname === '/emails') {
         if (failEmails) { res.writeHead(500); return res.end('{"message":"boom"}'); }
         if (/bounce422@/.test(b)) { res.writeHead(422); return res.end('{"name":"validation_error","message":"Invalid `to` field. The email address needs to follow the `email@example.com` format."}'); }
@@ -475,6 +480,20 @@ test('selected people get the "we received your reservation" email (pickup + del
   assert.match(pm.text, /310-936-1893/); assert.match(pm.text, /Tree stand \$10, or stand \+ water bowl \$15/); assert.match(pm.text, /2308 N\. Lincoln/);
   assert.match(dm.text, /schedule your delivery/); assert.match(dm.text, /\$15 — paid upon delivery/);
   assert.equal((await admin('send_received', { ids: [] })).status, 422);
+});
+
+test('clear "failed" marks: from the email log (delivered only) and by hand', async () => {
+  const st0 = (await admin('list')).body.stats; await admin('inventory', { total: st0.totalInventory + 3, reason: 'test room' });
+  const a = (await reg({ email: 'synced.ok@example.com' })).body.registration, b = (await reg({ email: 'still.bad@example.com' })).body.registration;
+  await sql(`UPDATE dena_registrations SET email_status='failed', email_error='HTTP 429' WHERE confirmation = ANY($1)`, [[a.confirmation, b.confirmation]]);
+  const j = (await admin('email_sync', {})).body;
+  assert.ok(j.cleared >= 1);
+  const rows = await sql(`SELECT confirmation, email_status, email_error FROM dena_registrations WHERE confirmation = ANY($1)`, [[a.confirmation, b.confirmation]]);
+  assert.equal(rows.find(r => r.confirmation === a.confirmation).email_status, 'sent');
+  assert.equal(rows.find(r => r.confirmation === b.confirmation).email_status, 'failed', 'bounced stays failed');
+  const bid = (await admin('list')).body.registrations.find(r => r.confirmation === b.confirmation).id;
+  const ok = await admin('email_ok', { id: bid });
+  assert.equal(ok.body.registration.email_status, 'sent'); assert.equal(ok.body.registration.email_error, null);
 });
 
 test('delete one test registration frees its tree', async () => {

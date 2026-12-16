@@ -133,6 +133,13 @@
       <td>${r.ornament_selected ? `<span class="pill o-yes">✨ ${esc(ORN[r.ornament_status])}</span>` : ''}</td>
       <td style="max-width:220px">${esc((r.notes || '').slice(0, 120))}</td></tr>`).join('') : '<tr><td colspan="14" class="muted" style="padding:18px">No registrations match.</td></tr>';
   }
+  $('syncBtn').onclick = async () => {
+    const b = $('syncBtn'); b.disabled = true; const t = b.textContent; b.textContent = 'Checking the email log…';
+    try { const j = await api('email_sync', {});
+      toast(j.cleared ? `✅ Cleared ${j.cleared}: ${j.names.slice(0, 8).join(', ')}${j.cleared > 8 ? '…' : ''}` : 'Nothing to clear — no delivered emails found for the people marked failed.', false, !!j.cleared);
+      await load();
+    } catch (e) { toast(e.message, true); } finally { b.disabled = false; b.textContent = t; }
+  };
   $('retryBtn').onclick = async () => {
     const b = $('retryBtn'); if (!confirm('Resend the confirmation email to everyone whose email failed?')) return;
     b.disabled = true; const t = b.textContent; b.textContent = 'Sending… please wait';
@@ -287,6 +294,7 @@
       </div>
       <div class="sec" style="padding-top:0"><b>Confirmation email:</b> ${r.no_email ? '📵 never email this customer' : r.email_status === 'sent' ? `✅ sent to ${esc(r.email)}` : r.email_status === 'failed'
         ? `<span style="color:var(--err)">⚠ failed — to ${esc(r.email)}${r.email_error ? `<br><span class="muted">Reason: ${esc(r.email_error)}</span>` : ''}</span>` : `${esc(r.email_status)} (${esc(r.email)})`}
+        ${!r.no_email && r.email_status !== 'sent' ? `<div style="margin-top:8px"><button class="btn sm" type="button" id="xEmailOk">✓ Mark email as received (clear “failed”)</button></div>` : ''}
         <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="xNoEmail" ${r.no_email ? 'checked' : ''}> Never send emails to this customer (skipped by every email button)</label></div>
       <div class="row" style="margin:0 0 12px">
         <a class="btn sm" href="${esc(tel(r.phone))}">📞 Call ${esc(r.phone)}</a>
@@ -358,6 +366,7 @@
       if (!confirm(`Move this tree from #${r.id} ${r.first_name} ${r.last_name} to ${nf.firstName} ${nf.lastName}?\n#${r.id} will be marked TEST. No emails will be sent.`)) return;
       api('replace', { id, fields: nf }).then(j => { toast(`✅ Changes saved — ${j.registration.first_name} ${j.registration.last_name} added as #${j.registration.id} (pickup). #${r.id} marked TEST. No emails sent.`); $('dlg').close(); return load(); }).catch(err => toast(err.message, true));
     };
+    if (q('#xEmailOk')) q('#xEmailOk').onclick = () => act('email_ok', { id }, `${r.first_name} ${r.last_name}: email marked as received`).catch(() => {});
     q('#xNoEmail').onchange = e => act('no_email', { id, on: e.target.checked }, e.target.checked ? `${r.first_name} ${r.last_name} will never be emailed` : 'Emails allowed again').catch(() => {});
     if (q('#xCancel')) q('#xCancel').onclick = () => { if (confirm(`Cancel reservation ${r.confirmation} for ${r.first_name} ${r.last_name}? The tree returns to inventory.`)) act('cancel', { id, reason: q('#xReason').value }, 'Reservation canceled — 1 tree returned to inventory').catch(() => {}); };
     q('#xDelete').onclick = () => {
