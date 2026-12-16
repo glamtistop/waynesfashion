@@ -175,7 +175,7 @@
     const people = data.registrations.filter(r => selected.has(r.id));
     if (!people.length) return;
     const names = people.slice(0, 12).map(r => '• ' + r.first_name + ' ' + r.last_name).join('\n') + (people.length > 12 ? `\n…and ${people.length - 12} more` : '');
-    if (!confirm(`Email ${people.length} ${people.length === 1 ? 'person' : 'people'}: “We got your reservation! We will email you when your tree is ready for pickup.”\n(includes pickup details, stand prices and 310-936-1893)\n\n${names}\n\nSend now?`)) return;
+    if (!confirm(`Email ${people.length} ${people.length === 1 ? 'person' : 'people'}: “We got your reservation! We will contact you once your tree is available for pickup.”\n(includes pickup details, stand prices and 310-936-1893)\n\n${names}\n\nSend now?`)) return;
     $('recvBtn').disabled = true; $('recvBtn').textContent = 'Sending…';
     try {
       const j = await api('send_received', { ids: people.map(r => r.id) });
@@ -243,7 +243,7 @@
   async function sendUpdate(resend) {
     const n = resend ? data.stats.confirmed : data.stats.updateNotSent;
     if (!n) return toast('Everyone has already been emailed.');
-    if (!confirm(`Email ${n} ${n === 1 ? 'person' : 'people'} now:\n“We will email you when your tree is ready for pickup.”\n\nSend?`)) return;
+    if (!confirm(`Email ${n} ${n === 1 ? 'person' : 'people'} now:\n“We will contact you once your tree is available for pickup.”\n\nSend?`)) return;
     $('updSend').disabled = true; $('updSend').textContent = 'Sending…';
     try {
       const j = await api('send_update', { resend });

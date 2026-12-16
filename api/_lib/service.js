@@ -141,13 +141,10 @@ async function register(body, ctx = {}) {
   if (result.duplicate) return err(409, { code: 'DUPLICATE', error: dupMessage() });
   if (result.replay) return err(200, { ok: true, replay: true, registration: publicView(result.row), emailStatus: result.row.email_status });
 
-  // Emails go out after the reservation is committed; a failed email never cancels or duplicates the reservation.
+  // One email, to the customer only (no admin/staff copies). It goes out after the reservation is committed;
+  // a failed email never cancels or duplicates the reservation.
   const r = result.row;
-  const [cust] = await Promise.allSettled([
-    mail.send(r.email, mail.customerConfirmation(r)),
-    mail.sendOrder(mail.adminNewRegistration(r, result.remaining)),
-    sendInventoryNotices(result.notices)
-  ]);
+  const [cust] = await Promise.allSettled([mail.send(r.email, mail.customerConfirmation(r))]);
   const emailStatus = cust.status === 'fulfilled' ? cust.value.status : 'failed';
   const emailError = cust.status === 'fulfilled' ? (cust.value.error || null) : String(cust.reason && cust.reason.message || cust.reason).slice(0, 300);
   // The email provider rejected the address itself (HTTP 422): the order is not processed — the tree goes back and the person is asked to fix their email.

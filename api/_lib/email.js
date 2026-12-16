@@ -40,13 +40,13 @@ const row = (k, v) => `<tr><td style="padding:7px 10px;color:#666;font-size:14px
 const standLine = r => r.stand_bowl ? 'Tree stand + water bowl requested: $15, paid upon delivery.' : 'Tree stand requested: $10, paid upon delivery.';
 const standShort = r => r.stand_bowl ? 'Stand + water bowl — $15, paid upon delivery' : 'Stand — $10, paid upon delivery';
 const ONSITE = 'Tree stand $10, or stand + water bowl $15 — available on-site, with installation if needed.';
-const PICKUP_CONTACT = 'We got your reservation! We will email you when your tree is ready for pickup. Please wait for our email before coming to pick it up.';
-const DELIVERY_CONTACT = 'We got your reservation! Our team will contact you to schedule your delivery date and time.';
+const PICKUP_CONTACT = 'We got your reservation! We will contact you once your tree is available for pickup. Please wait to hear from us before coming to pick it up.';
+const DELIVERY_CONTACT = 'We got your reservation! Our delivery driver will contact you to schedule your delivery date and time.';
 
 /* Update sent to everyone with a reservation (admin button): we'll contact you when your tree is ready */
 function reservationUpdate(r) {
   const pickup = r.method === 'pickup';
-  const subject = pickup ? `We got your reservation — we'll email you when your Christmas tree is ready for pickup — ${r.confirmation}` : `We'll contact you to schedule your Christmas tree delivery — ${r.confirmation}`;
+  const subject = pickup ? `We got your reservation — we'll contact you when your Christmas tree is ready for pickup — ${r.confirmation}` : `We got your reservation — our delivery driver will contact you — ${r.confirmation}`;
   const msg = pickup ? PICKUP_CONTACT : DELIVERY_CONTACT;
   const html = shell(`
 <tr><td style="padding:22px 24px 6px;" align="center">
@@ -159,7 +159,7 @@ function customerConfirmation(r) {
     : `<tr><td style="padding:6px 24px 4px;">
         <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
           <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🚚 DELIVERY</div>
-          Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.
+          Our delivery driver will contact you to schedule your delivery date and time.
           <div style="margin-top:8px;color:#555;font-size:14px;">Delivery address on file: ${esc(fullAddress(r))}</div>
           ${r.needs_stand ? `<div style="margin-top:8px;font-weight:bold;color:${RED};">🎄 ${esc(standLine(r))}</div>` : ''}
         </div></td></tr>`;
@@ -181,7 +181,7 @@ function customerConfirmation(r) {
 </td></tr>
 ${details}
 <tr><td style="padding:12px 24px 6px;font-size:15px;line-height:1.5;">
-  <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b> — available on-site, with installation if needed.
+  🎄 <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b>${pickup ? ' — available on-site, with installation if needed.' : ' — paid upon delivery. Need one? Call or text ' + esc(EVENT.phone) + '.'}
 </td></tr>
 <tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   One Christmas tree per household. Please keep this email — show your confirmation number when you arrive.
@@ -195,8 +195,8 @@ ${details}
     `Name: ${r.first_name} ${r.last_name}`, `Confirmation #: ${r.confirmation}`, 'Status: Reserved', `Method: ${methodLabel(r.method)}`, '',
     ...(pickup
       ? [`PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, '', PICKUP_CONTACT, `Directions: ${EVENT.directionsUrl}`]
-      : ['Our team will contact you directly to coordinate a delivery date and time based on our drivers’ availability.', `Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [standLine(r)] : [])]),
-    '', ONSITE, '',
+      : ['Our delivery driver will contact you to schedule your delivery date and time.', `Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [standLine(r)] : [])]),
+    '', pickup ? ONSITE : `Tree stand $10, or stand + water bowl $15 — paid upon delivery. Need one? Call or text ${EVENT.phone}.`, '',
     `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'
   ].join('\n');
   return { subject, html, text };
