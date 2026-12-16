@@ -49,6 +49,8 @@ module.exports = async (req, res) => {
       case 'me': out = { ok: true, name: actor }; break;
       case 'list': out = await S.adminList(); break;
       case 'send_received': out = await S.adminSendReceived(b.ids, actor); break;
+      case 'email_ok': out = await S.adminEmailOk(id, actor); break;
+      case 'email_sync': out = await S.adminSyncEmails(actor); break;
       case 'retry_failed': out = await S.adminRetryFailed(actor); break;
       case 'no_email': out = await S.adminNoEmail(id, !!b.on, actor); break;
       case 'replace': out = await S.adminReplace(id, b.fields || {}, actor); break;
