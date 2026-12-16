@@ -107,11 +107,11 @@ function deliveryOption(r) {
   const link = smsLink(`DELIVERY - I can't pick up. Please switch my tree to delivery.\nMy address: \n${who}`);
   const html = `<tr><td style="padding:8px 24px;">
   <div style="background:${CREAM};border:2px solid ${GREEN};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
-    <div style="font-weight:bold;color:${GREEN};font-size:17px;">🚚 Can’t make it to pickup? We offer delivery!</div>
-    <div style="margin:6px 0 10px;">If you aren’t available to pick up your tree, please text us right away at <b>${esc(REPLY_PHONE)}</b> to have your pickup switched to delivery. Include your delivery address, and our driver will contact you to schedule a time.</div>
+    <div style="font-weight:bold;color:${GREEN};font-size:17px;">🚚 Can’t make it to pickup? We offer FREE delivery!</div>
+    <div style="margin:6px 0 10px;">If you aren’t available to pick up your tree, please text us right away at <b>${esc(REPLY_PHONE)}</b> to have your pickup switched to delivery — there is <b>no delivery charge</b>. Include your delivery address, and our driver will contact you to schedule a time.</div>
     <a href="${link}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;">Text us: switch me to delivery</a>
   </div></td></tr>`;
-  const text = ['CAN\'T MAKE IT TO PICKUP? WE OFFER DELIVERY!', `If you aren't available to pick up your tree, please text us right away at ${REPLY_PHONE} to have your pickup switched to delivery. Include your delivery address, and our driver will contact you to schedule a time.`];
+  const text = ['CAN\'T MAKE IT TO PICKUP? WE OFFER FREE DELIVERY!', `If you aren't available to pick up your tree, please text us right away at ${REPLY_PHONE} to have your pickup switched to delivery. There is no delivery charge. Include your delivery address, and our driver will contact you to schedule a time.`];
   return { html, text };
 }
 
