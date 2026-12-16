@@ -16,6 +16,14 @@ module.exports = async (req, res) => {
       const who = auth.session(req);
       if (!who) return json(res, 401, { error: 'Please sign in.' });
       const url = new URL(req.url, 'http://x'), type = url.searchParams.get('export');
+      const pv = url.searchParams.get('preview');
+      if (pv) { // sample of a pickup notice, filled with a made-up customer
+        const mail = require('../_lib/email');
+        if (!mail.PICKUP_NOTICE[pv]) return json(res, 400, { error: 'Unknown preview.' });
+        const m = mail.pickupNotice({ first_name: 'Jane', last_name: 'Sample', confirmation: 'DENA-SAMPLE', method: 'pickup' }, pv);
+        res.statusCode = 200; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
+        return res.end(`<p style="font:14px Arial;padding:8px 12px;background:#ffd;margin:0"><b>Subject:</b> ${m.subject.replace(/[<>&]/g, '')}</p>` + m.html);
+      }
       if (!['all', 'delivery', 'ornament'].includes(type)) return json(res, 400, { error: 'Unknown export.' });
       const csv = await S.exportCsv(type);
       const name = { all: 'christmas-in-dena-registrations', delivery: 'christmas-in-dena-delivery-list', ornament: 'christmas-in-dena-ornament-recipients' }[type];
@@ -65,6 +73,7 @@ module.exports = async (req, res) => {
       case 'ornament_update': out = await S.adminOrnamentUpdate(id, b.status, b.personalization, actor); break;
       case 'resend': out = await S.adminResend(id, actor); break;
       case 'driver_link': out = { ok: true, token: await S.driverToken(!!b.regenerate) }; break;
+      case 'send_pickup': out = await S.adminSendPickupNotice(b.ids, b.kind, actor); break;
       case 'send_ready': out = await S.adminSendReady(b.ids, actor); break;
       case 'send_update': out = await S.adminSendUpdate(!!b.resend, actor); break;
       case 'delete': out = await S.adminDelete(id, b.confirm, actor); break;

@@ -141,6 +141,72 @@ ${reply.html}
   return { subject, html, text };
 }
 
+/* Scheduled-pickup notices sent from the admin page to the people you select:
+   kind 'today'    -> "available for pickup today after 1:30 PM"
+   kind 'tomorrow' -> "due to high demand, available tomorrow starting at 12:00 PM (noon)" */
+const SPONSOR = 'Trees sponsored by My TRIBE Rise';
+const laDate = (days = 0, now = new Date()) => new Date(now.getTime() + days * 86400000)
+  .toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', month: 'long', day: 'numeric' });
+const PICKUP_NOTICE = {
+  today: { days: 0, time: '1:30 PM', when: 'today', after: 'after 1:30 PM',
+    headline: 'YOUR CHRISTMAS TREE IS READY FOR PICKUP TODAY!',
+    intro: d => `Great news — your free Christmas tree will be available for pickup today, ${d}, after 1:30 PM.` },
+  tomorrow: { days: 1, time: '12:00 PM (noon)', when: 'tomorrow', after: 'starting at 12:00 PM (noon)',
+    headline: 'UPDATE: YOUR TREE WILL BE READY TOMORROW',
+    intro: d => `Thank you for your patience. Due to high demand, your free Christmas tree will be available for pickup tomorrow, ${d}, starting at 12:00 PM (noon). We apologize for any inconvenience and appreciate your understanding.` }
+};
+function pickupNotice(r, kind, now = new Date()) {
+  const k = PICKUP_NOTICE[kind];
+  if (!k) throw new Error('Unknown pickup notice: ' + kind);
+  const day = laDate(k.days, now);
+  const reply = standReply(r);
+  const subject = kind === 'today'
+    ? `🎄 Your Christmas tree is ready for pickup today after 1:30 PM — ${r.confirmation}`
+    : `🎄 Pickup update: your Christmas tree will be ready tomorrow at 12:00 PM — ${r.confirmation}`;
+  const html = shell(`
+<tr><td style="background:${GREEN};padding:9px 16px;" align="center"><div style="color:${GOLD};font-weight:bold;font-size:14px;letter-spacing:2px;">🎄 ${esc(SPONSOR.toUpperCase())} 🎄</div></td></tr>
+<tr><td style="padding:22px 24px 6px;" align="center">
+  <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:${GREEN};line-height:1.25;">${esc(k.headline)}</div>
+  <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)},</p>
+  <p style="font-size:16px;line-height:1.5;margin:4px 0;">${esc(k.intro(day))}</p>
+</td></tr>
+<tr><td style="padding:8px 24px;">
+  <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;">
+    <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🕐 PICKUP TIME</div>
+    <div style="font-size:18px;font-weight:bold;color:${RED};margin:4px 0 10px;">${esc(day)} — ${esc(k.after)}</div>
+    <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">📍 PICKUP LOCATION</div>
+    <div style="font-size:16px;margin:4px 0 14px;">${esc(EVENT.pickupAddressLine1)}<br>${esc(EVENT.pickupAddressLine2)}</div>
+    <a href="${EVENT.directionsUrl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;">Get Directions</a>
+  </div></td></tr>
+<tr><td style="padding:8px 24px;">
+  <div style="border-left:4px solid ${GREEN};padding:6px 12px;font-size:15px;line-height:1.55;">
+    <b style="color:${GREEN};">🎄 Tree stands:</b> Tree stand <b>$10</b>, or stand + water bowl <b>$15</b> — available on-site, with installation if needed.
+    <b>If you would like a stand, please let us know before you arrive</b> so we can have it ready for you.
+  </div></td></tr>
+${reply.html}
+<tr><td style="padding:8px 24px;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
+    ${row('Name', esc(r.first_name + ' ' + r.last_name))}
+    ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
+  </table>
+</td></tr>
+<tr><td style="padding:12px 24px 4px;font-size:15px;line-height:1.5;">
+  Please show your <b>confirmation number</b> when you arrive. If you have any questions, please call or text <a href="tel:${REPLY_SMS}" style="color:${RED};font-weight:bold;">${esc(REPLY_PHONE)}</a>.
+</td></tr>
+<tr><td style="padding:10px 24px 4px;" align="center"><div style="font-size:14px;font-weight:bold;color:${GREEN};letter-spacing:1px;">${esc(SPONSOR)} • Wayne’s Fashion • Print Queen 3D</div></td></tr>
+<tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
+  Happy holidays from all of us at Christmas in DENA!<br>
+  You received this email because you reserved a tree at waynesfashion.com/trees.
+</td></tr>`, { preheader: `${SPONSOR} — pickup ${k.when} (${day}) ${k.after} at ${EVENT.pickupAddress}` });
+  const text = [SPONSOR.toUpperCase(), '', k.headline, '', `Hi ${r.first_name},`, '', k.intro(day), '',
+    `PICKUP TIME: ${day} — ${k.after}`, `PICKUP LOCATION: ${EVENT.pickupAddress}`, `Directions: ${EVENT.directionsUrl}`, '',
+    'TREE STANDS: Tree stand $10, or stand + water bowl $15 — available on-site, with installation if needed. If you would like a stand, please let us know before you arrive so we can have it ready for you.', '',
+    ...reply.text, '',
+    `Confirmation #: ${r.confirmation} (please show it when you arrive)`, '',
+    `Questions? Call or text ${REPLY_PHONE}.`, '', `${SPONSOR} • Wayne’s Fashion • Print Queen 3D`].join('\n');
+  return { subject, html, text };
+}
+
 function customerConfirmation(r) {
   const pickup = r.method === 'pickup';
   const subject = `Your Christmas tree is reserved! Confirmation ${r.confirmation} — Christmas in DENA`;
@@ -300,4 +366,4 @@ async function sendBatch(items) {
 /* new reservations: admin alert list plus the order-information recipients (no duplicates) */
 const sendOrder = async () => ({ status: 'off' });
 
-module.exports = { customerConfirmation, readyForPickup, reservationUpdate, PICKUP_CONTACT, DELIVERY_CONTACT, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, sendBatch, fullAddress, mapsLink };
+module.exports = { customerConfirmation, readyForPickup, pickupNotice, PICKUP_NOTICE, reservationUpdate, PICKUP_CONTACT, DELIVERY_CONTACT, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, sendBatch, fullAddress, mapsLink };
