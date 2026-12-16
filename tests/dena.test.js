@@ -449,6 +449,16 @@ test('email checks: bad domains rejected, provider-rejected address not processe
   assert.equal(cv.canceled_by, 'Wayne', 'shows who canceled');
   await admin('restore', { id: victim.id });
 
+  // retry all failed: the failing address fails again with its reason; a fixed one goes out
+  const fx = (await reg({ email: 'later.ok@example.com' })).body.registration;
+  await sql(`UPDATE dena_registrations SET email_status='failed', email_error='HTTP 429: daily quota' WHERE confirmation=$1`, [fx.confirmation]);
+  sent.length = 0;
+  const rt = (await admin('retry_failed', {})).body;
+  assert.ok(rt.sent >= 1); assert.ok(sent.some(m => JSON.stringify(m.to).includes('later.ok@example.com') && /reserved/i.test(m.subject)));
+  const fxRow = (await sql(`SELECT email_status, email_error FROM dena_registrations WHERE confirmation=$1`, [fx.confirmation]))[0];
+  assert.equal(fxRow.email_status, 'sent'); assert.equal(fxRow.email_error, null);
+  assert.match((await sql(`SELECT email_error FROM dena_registrations WHERE email='sandbox403@example.com'`))[0].email_error, /403/);
+
   // never-email: failed count excludes them; ready / update / resend skip them
   await admin('no_email', { id: fr.id, on: true });
   const L2 = (await admin('list')).body;
