@@ -184,6 +184,53 @@ WITH up AS (
     low_stock_notified = CASE WHEN total_inventory < 60 THEN FALSE ELSE low_stock_notified END, updated_at = now()
   WHERE id = 1 AND NOT inventory_60_applied RETURNING total_inventory)
 INSERT INTO dena_audit (actor, action, details) SELECT 'system', 'inventory', 'Total trees set to ' || total_inventory || ' (site update)' FROM up;
+
+-- One-time update (Dec 16, 2026): Shawn Johnson is registered and has picked up his tree, so he is an active
+-- reservation (1 of the 60) with status Picked Up on the admin and delivery driver pages. Uses his existing entry
+-- (restoring it if it was canceled) or adds him if he has none. Never goes over the tree total and sends no emails.
+-- Runs once; an empty (new or test) database is left alone. Any problem is written to the admin activity log
+-- instead of stopping the site.
+ALTER TABLE dena_settings ADD COLUMN IF NOT EXISTS shawn_johnson_applied BOOLEAN NOT NULL DEFAULT FALSE;
+DO $sj$
+DECLARE
+  st dena_settings%ROWTYPE; r dena_registrations%ROWTYPE; has_row BOOLEAN; act INT; conf TEXT; rid INT; msg TEXT;
+BEGIN
+  SELECT * INTO st FROM dena_settings WHERE id = 1 FOR UPDATE;
+  IF st.shawn_johnson_applied OR NOT EXISTS (SELECT 1 FROM dena_registrations) THEN RETURN; END IF;
+  SELECT count(*) INTO act FROM dena_registrations WHERE reservation_status = 'active';
+  SELECT * INTO r FROM dena_registrations WHERE lower(btrim(first_name)) = 'shawn' AND lower(btrim(last_name)) = 'johnson'
+    ORDER BY (reservation_status = 'active') DESC, id DESC LIMIT 1;
+  has_row := FOUND;
+  BEGIN
+    IF has_row AND r.reservation_status = 'active' THEN
+      UPDATE dena_registrations SET method = 'pickup', fulfillment_status = 'picked_up', fulfilled_at = COALESCE(fulfilled_at, now()),
+        updated_at = now() WHERE id = r.id;
+      rid := r.id; msg := r.confirmation || ': Shawn Johnson marked Picked Up (site update)';
+    ELSIF act >= st.total_inventory THEN
+      msg := 'Shawn Johnson NOT added: all ' || st.total_inventory || ' trees are already reserved. Free a tree, then use Move tree to give it to him.';
+    ELSIF has_row THEN
+      UPDATE dena_registrations SET reservation_status = 'active', canceled_at = NULL, cancel_reason = NULL, canceled_by = NULL,
+        method = 'pickup', fulfillment_status = 'picked_up', fulfilled_at = now(), updated_at = now() WHERE id = r.id;
+      rid := r.id; msg := r.confirmation || ': Shawn Johnson restored and marked Picked Up (site update)';
+    ELSE
+      LOOP
+        conf := 'DENA-SJ' || upper(substr(md5(random()::text), 1, 4));
+        EXIT WHEN NOT EXISTS (SELECT 1 FROM dena_registrations WHERE confirmation = conf);
+      END LOOP;
+      INSERT INTO dena_registrations (confirmation, first_name, last_name, email, email_norm, phone, phone_norm, zip, method,
+        fulfillment_status, fulfilled_at, email_status, update_sent_at, notes, no_email)
+      VALUES (conf, 'Shawn', 'Johnson', '', 'no-email:shawn-johnson', '', 'no-phone:shawn-johnson', '', 'pickup',
+        'picked_up', now(), 'not sent (added by admin)', now(), 'Added by site update: picked up his tree (counts as 1 of the 60)', TRUE)
+      RETURNING id INTO rid;
+      msg := conf || ': Shawn Johnson added as registered and Picked Up (site update)';
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    rid := NULL; msg := 'Shawn Johnson NOT updated: ' || SQLERRM;
+  END;
+  INSERT INTO dena_audit (actor, action, registration_id, details) VALUES ('system', 'status', rid, msg);
+  UPDATE dena_settings SET shawn_johnson_applied = TRUE, updated_at = now() WHERE id = 1;
+END
+$sj$;
 `;
 
 async function db() {
