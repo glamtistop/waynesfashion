@@ -64,12 +64,16 @@ function reservationUpdate(r) {
     ${pickup ? row('Pickup location', esc(EVENT.pickupAddress)) + row('Pickup dates', esc(EVENT.pickupDates)) + row('Pickup hours', esc(EVENT.pickupHours)) : row('Delivery address', esc(fullAddress(r))) + (r.needs_stand ? row('Tree stand', esc(standShort(r))) : '')}
   </table>
 </td></tr>
+<tr><td style="padding:10px 24px 4px;font-size:15px;line-height:1.5;">
+  🎄 <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b>${pickup ? ' — available on-site, with installation if needed.' : ' — paid upon delivery. Need one? Call or text ' + esc(EVENT.phone) + '.'}
+</td></tr>
 <tr><td style="padding:10px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Please keep your confirmation number. Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
 </td></tr>`, { preheader: msg });
   const text = [`Hi ${r.first_name}, thank you for registering for Christmas in DENA!`, '', msg, '', `Confirmation #: ${r.confirmation}`, `Method: ${methodLabel(r.method)}`,
     ...(pickup ? [`Pickup location: ${EVENT.pickupAddress}`, `Pickup dates: ${EVENT.pickupDates}`, `Pickup hours: ${EVENT.pickupHours}`] : [`Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [standLine(r)] : [])]),
+    '', pickup ? ONSITE : `Tree stand $10, or stand + water bowl $15 — paid upon delivery. Need one? Call or text ${EVENT.phone}.`,
     '', `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
