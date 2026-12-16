@@ -9,33 +9,34 @@ const methodLabel = m => m === 'delivery' ? 'Delivery requested (we will contact
 const fullAddress = r => [r.street, r.unit, r.city && `${r.city}, ${r.state || 'CA'} ${r.delivery_zip || ''}`].filter(Boolean).join(', ');
 const mapsLink = r => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(fullAddress(r));
 
-function shell(inner, { preheader = '' } = {}) {
+function shell(inner, { preheader = '', center = true } = {}) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(EVENT.name)}</title></head>
 <body style="margin:0;padding:0;background:#f3ede2;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3ede2;"><tr><td align="center" style="padding:18px 10px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:3px solid ${GOLD};font-family:Arial,Helvetica,sans-serif;color:#222;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:3px solid ${GOLD};font-family:Arial,Helvetica,sans-serif;color:#222;${center ? 'text-align:center;' : ''}">
 <tr><td style="background:${RED};padding:16px 18px;" align="center">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
-    <td align="center" width="45%"><a href="https://mytriberise.org"><img src="${IMG}mtr-gold.png" width="150" alt="My TRIBE Rise — MYTRIBERISE.ORG" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
+    <td align="center" width="45%"><a href="https://mytriberise.org"><img src="${IMG}mtr-gold.png" width="150" alt="My TRIBE Rise — MYTRIBERISE.ORG" style="display:block;border:0;width:100%;max-width:150px;height:auto;margin:0 auto;"></a></td>
     <td align="center" width="10%" style="color:${GOLD};font-size:28px;">|</td>
-    <td align="center" width="45%"><a href="https://waynesfashion.com"><img src="${IMG}waynes-top.png" width="210" alt="Wayne's Fashion — WAYNESFASHION.COM" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
+    <td align="center" width="45%"><a href="https://waynesfashion.com"><img src="${IMG}waynes-top.png" width="210" alt="Wayne's Fashion — WAYNESFASHION.COM" style="display:block;border:0;width:100%;max-width:210px;height:auto;margin:0 auto;"></a></td>
   </tr></table>
   <div style="color:#fff;letter-spacing:4px;font-size:12px;font-weight:bold;margin-top:10px;">IN PARTNERSHIP PRESENTS</div>
   <div style="color:${GOLD};font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:bold;letter-spacing:1px;margin-top:4px;">CHRISTMAS IN DENA</div>
 </td></tr>
 ${inner}
-<tr><td style="padding:18px 12px 8px;border-top:1px solid #eee;" align="center">
+<tr><td align="center" style="text-align:center;padding:18px 12px 8px;border-top:1px solid #eee;" align="center">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
-    <td align="center" width="33%"><a href="https://mytriberise.org"><img src="${IMG}mtr-black.png" width="110" alt="My TRIBE Rise — MYTRIBERISE.ORG" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
-    <td align="center" width="34%"><a href="https://waynesfashion.com"><img src="${IMG}waynes-bottom.png" width="150" alt="Wayne's Fashion — WAYNESFASHION.COM" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
-    <td align="center" width="33%"><a href="https://printqueen3d.com"><img src="${IMG}pq3d.png" width="115" alt="Print Queen 3D — PRINTQUEEN3D.COM" style="display:block;border:0;max-width:100%;height:auto;"></a></td>
+    <td align="center" width="33%"><a href="https://mytriberise.org"><img src="${IMG}mtr-black.png" width="110" alt="My TRIBE Rise — MYTRIBERISE.ORG" style="display:block;border:0;width:100%;max-width:110px;height:auto;margin:0 auto;"></a></td>
+    <td align="center" width="34%"><a href="https://waynesfashion.com"><img src="${IMG}waynes-bottom.png" width="150" alt="Wayne's Fashion — WAYNESFASHION.COM" style="display:block;border:0;width:100%;max-width:150px;height:auto;margin:0 auto;"></a></td>
+    <td align="center" width="33%"><a href="https://printqueen3d.com"><img src="${IMG}pq3d.png" width="115" alt="Print Queen 3D — PRINTQUEEN3D.COM" style="display:block;border:0;width:100%;max-width:115px;height:auto;margin:0 auto;"></a></td>
   </tr></table>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-const row = (k, v) => `<tr><td style="padding:7px 10px;color:#666;font-size:14px;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:7px 10px;font-size:15px;font-weight:bold;">${v}</td></tr>`;
+const crow = (k, v) => `<tr><td align="center" style="padding:8px 10px;text-align:center;border-bottom:1px solid #f2f2f2;"><div style="color:#666;font-size:13px;">${esc(k)}</div><div style="font-size:16px;font-weight:bold;margin-top:2px;">${v}</div></td></tr>`;
+const row = (k, v) => `<tr><td align="center" style="text-align:center;padding:7px 10px;color:#666;font-size:14px;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:7px 10px;font-size:15px;font-weight:bold;">${v}</td></tr>`;
 
 const REPLY_PHONE = '310-936-1893', REPLY_SMS = '+13109361893';
 const smsLink = body => `sms:${REPLY_SMS}?&body=${encodeURIComponent(body)}`;
@@ -44,7 +45,7 @@ const smsLink = body => `sms:${REPLY_SMS}?&body=${encodeURIComponent(body)}`;
 function releaseBlock(r) {
   const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
   const link = smsLink(`I no longer need my Christmas tree. Please donate it to another family and remove me from the list.\n${who}`);
-  return `<tr><td style="padding:8px 24px;">
+  return `<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <div style="background:#fff5f5;border:2px dashed ${RED};border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.55;">
     <div style="font-weight:bold;color:${RED};font-size:16px;">❤️ No longer need your tree? Please let us know ASAP</div>
     <div style="margin:6px 0 10px;">If you no longer need your Christmas tree, please text us as soon as possible at <b>${esc(REPLY_PHONE)}</b> so your tree can be donated to another family and we can remove you from the donation list.
@@ -67,26 +68,26 @@ function reservationUpdate(r) {
   const subject = pickup ? `We got your reservation — we'll contact you when your Christmas tree is ready for pickup — ${r.confirmation}` : `We got your reservation — our delivery driver will contact you — ${r.confirmation}`;
   const msg = pickup ? PICKUP_CONTACT : DELIVERY_CONTACT;
   const html = shell(`
-<tr><td style="padding:22px 24px 6px;" align="center">
+<tr><td align="center" style="text-align:center;padding:22px 24px 6px;" align="center">
   <div style="font-family:Georgia,'Times New Roman',serif;font-size:23px;font-weight:bold;color:${GREEN};line-height:1.25;">🎄 Your Christmas tree is reserved</div>
   <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)}, thank you for registering for Christmas in DENA!</p>
 </td></tr>
-<tr><td style="padding:8px 24px;">
+<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:16px;font-size:17px;line-height:1.5;font-weight:bold;color:${RED};">📣 ${esc(msg)}</div>
 </td></tr>
-<tr><td style="padding:8px 24px;">
+<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
-    ${row('Name', esc(r.first_name + ' ' + r.last_name))}
-    ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
-    ${row('Method', esc(methodLabel(r.method)))}
-    ${pickup ? row('Pickup location', esc(EVENT.pickupAddress)) + row('Pickup dates', esc(EVENT.pickupDates)) + row('Pickup hours', esc(EVENT.pickupHours)) : row('Delivery address', esc(fullAddress(r))) + (r.needs_stand ? row('Tree stand', esc(standShort(r))) : '')}
+    ${crow('Name', esc(r.first_name + ' ' + r.last_name))}
+    ${crow('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
+    ${crow('Method', esc(methodLabel(r.method)))}
+    ${pickup ? crow('Pickup location', esc(EVENT.pickupAddress)) + crow('Pickup dates', esc(EVENT.pickupDates)) + crow('Pickup hours', esc(EVENT.pickupHours)) : crow('Delivery address', esc(fullAddress(r))) + (r.needs_stand ? crow('Tree stand', esc(standShort(r))) : '')}
   </table>
 </td></tr>
-<tr><td style="padding:10px 24px 4px;font-size:15px;line-height:1.5;">
+<tr><td align="center" style="text-align:center;padding:10px 24px 4px;font-size:15px;line-height:1.5;">
   🎄 <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b>${pickup ? ' — available on-site, with installation if needed.' : ' — paid upon delivery. Need one? Call or text ' + esc(EVENT.phone) + '.'}
 </td></tr>
 ${releaseBlock(r)}
-<tr><td style="padding:10px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
+<tr><td align="center" style="text-align:center;padding:10px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Please keep your confirmation number. Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
 </td></tr>`, { preheader: msg });
@@ -104,16 +105,19 @@ function standReply(r) {
   const none = smsLink(`1 - I don't need a stand. Arriving around: \n${who}`);
   const stand = smsLink(`2 - I need a tree stand ($10). Arriving around: \n${who}`);
   const bowl = smsLink(`3 - I need a stand + water bowl ($15). Arriving around: \n${who}`);
-  const html = `<tr><td style="padding:8px 24px;">
-  <div style="background:#fff;border:2px solid ${RED};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
-    <div style="font-weight:bold;color:${RED};font-size:17px;">📲 Please text us right away: ${esc(REPLY_PHONE)}</div>
-    <div style="margin:6px 0 10px;">Reply <b>1</b> if you don’t need a stand, <b>2</b> for a tree stand (<b>$10</b>), or <b>3</b> for a stand + water bowl (<b>$15</b>) — and your <b>estimated arrival time</b> for pickup.</div>
-    <a href="${none}" style="display:inline-block;background:#fff;color:${GREEN};border:2px solid ${GREEN};text-decoration:none;font-weight:bold;padding:9px 18px;border-radius:30px;margin:0 6px 8px 0;">1 — I don’t need a stand</a>
-    <a href="${stand}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;margin:0 6px 8px 0;">2 — Stand ($10)</a>
-    <a href="${bowl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:30px;margin:0 0 8px;">3 — Stand &amp; water bowl ($15)</a>
-    <div style="font-size:13px;color:#666;">Tapping a button opens a text to ${esc(REPLY_PHONE)} — add your arrival time and send. Or text it yourself: <a href="sms:${REPLY_SMS}" style="color:${RED};">${esc(REPLY_PHONE)}</a>.</div>
+  const btn = (href, label, solid) => `<a href="${href}" style="display:inline-block;${solid ? `background:${GREEN};color:#fff;padding:11px 18px;` : `background:#fff;color:${GREEN};border:2px solid ${GREEN};padding:9px 18px;`}text-decoration:none;font-weight:bold;border-radius:30px;margin:0 4px 8px;">${label}</a>`;
+  const html = `<tr><td align="center" style="text-align:center;padding:8px 24px;" align="center">
+  <div style="background:#fff;border:2px solid ${RED};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;text-align:center;">
+    <div style="font-weight:bold;color:${GREEN};font-size:18px;">🎄 Tree stands</div>
+    <div style="margin:6px 0;">Tree stand <b>$10</b>, or stand + water bowl <b>$15</b> — available on-site, with installation if needed.</div>
+    <div style="margin:6px 0 12px;"><b style="color:${RED};">Please text ${esc(REPLY_PHONE)} before you arrive</b> so we can have it ready: reply <b>1</b> for no stand, <b>2</b> for a stand (<b>$10</b>), or <b>3</b> for a stand &amp; water bowl (<b>$15</b>), plus your <b>estimated arrival time</b>.</div>
+    ${btn(none, '1 — I don’t need a stand', false)}
+    ${btn(stand, '2 — Stand ($10)', true)}
+    ${btn(bowl, '3 — Stand &amp; water bowl ($15)', true)}
+    <div style="font-size:13px;color:#666;">Tapping a button opens a text to ${esc(REPLY_PHONE)} — add your arrival time and send.</div>
   </div></td></tr>`;
-  const text = [`PLEASE TEXT US RIGHT AWAY: ${REPLY_PHONE}`, 'Reply 1 if you don\'t need a stand, 2 for a tree stand ($10), or 3 for a stand & water bowl ($15), plus your estimated arrival time for pickup.',
+  const text = ['TREE STANDS: Tree stand $10, or stand + water bowl $15 — available on-site, with installation if needed.',
+    `Please text ${REPLY_PHONE} before you arrive so we can have it ready: reply 1 for no stand, 2 for a stand ($10), or 3 for a stand & water bowl ($15), plus your estimated arrival time.`,
     `Example: "2 - arriving around 3 PM - ${who}"`];
   return { html, text };
 }
@@ -122,7 +126,7 @@ function standReply(r) {
 function deliveryOption(r) {
   const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
   const link = smsLink(`DELIVERY - I can't pick up. Please switch my tree to delivery.\nMy address: \n${who}`);
-  const html = `<tr><td style="padding:8px 24px;">
+  const html = `<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <div style="background:${CREAM};border:2px solid ${GREEN};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
     <div style="font-weight:bold;color:${GREEN};font-size:17px;">🚚 Can’t make it to pickup? We offer FREE delivery!</div>
     <div style="margin:6px 0 10px;">If you aren’t available to pick up your tree, please text us right away at <b>${esc(REPLY_PHONE)}</b> to have your pickup switched to delivery — there is <b>no delivery charge</b>. Include your delivery address, and our driver will contact you to schedule a time.</div>
@@ -136,12 +140,12 @@ function readyForPickup(r) {
   const reply = standReply(r);
   const subject = `🎄 Your Christmas tree is ready for pickup! ${r.confirmation} — Christmas in DENA`;
   const html = shell(`
-<tr><td style="padding:22px 24px 6px;" align="center">
+<tr><td align="center" style="text-align:center;padding:22px 24px 6px;" align="center">
   <div style="font-family:Georgia,'Times New Roman',serif;font-size:25px;font-weight:bold;color:${GREEN};line-height:1.25;">🎄 YOUR CHRISTMAS TREE IS READY FOR PICKUP!</div>
-  <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)}, great news — your free Christmas tree is ready. Come pick it up during pickup hours.</p>
+  <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)}, great news — your Christmas tree is ready. Come pick it up during pickup hours.</p>
 </td></tr>
 ${reply.html}
-<tr><td style="padding:6px 24px 4px;">
+<tr><td align="center" style="text-align:center;padding:6px 24px 4px;">
   <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;">
     <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">📍 PICKUP LOCATION</div>
     <div style="font-size:16px;margin:4px 0 10px;">${esc(EVENT.pickupAddressLine1)}<br>${esc(EVENT.pickupAddressLine2)}</div>
@@ -151,24 +155,24 @@ ${reply.html}
     <div style="font-size:16px;margin:4px 0 14px;">${esc(EVENT.pickupHours)}</div>
     <a href="${EVENT.directionsUrl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;">Get Directions</a>
   </div></td></tr>
-<tr><td style="padding:8px 24px;">
+<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
-    ${row('Name', esc(r.first_name + ' ' + r.last_name))}
-    ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
+    ${crow('Name', esc(r.first_name + ' ' + r.last_name))}
+    ${crow('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
   </table>
 </td></tr>
-<tr><td style="padding:12px 24px 6px;font-size:15px;line-height:1.5;">
-  Please show your <b>confirmation number</b> when you arrive. <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b> — available on-site, if needed.
+<tr><td align="center" style="text-align:center;padding:12px 24px 6px;font-size:15px;line-height:1.5;">
+  Please show your <b>confirmation number</b> when you arrive.
 </td></tr>
 ${releaseBlock(r)}
-<tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
+<tr><td align="center" style="text-align:center;padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
 </td></tr>`, { preheader: `Your tree is ready — pick it up at ${EVENT.pickupAddress}, ${EVENT.pickupHours}` });
-  const text = ['YOUR CHRISTMAS TREE IS READY FOR PICKUP!', '', `Hi ${r.first_name}, great news — your free Christmas tree is ready. Come pick it up during pickup hours.`, '',
+  const text = ['YOUR CHRISTMAS TREE IS READY FOR PICKUP!', '', `Hi ${r.first_name}, great news — your Christmas tree is ready. Come pick it up during pickup hours.`, '',
     ...reply.text, '',
     `PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, `Directions: ${EVENT.directionsUrl}`, '',
-    `Confirmation #: ${r.confirmation} (please show it when you arrive)`, ONSITE, '',
+    `Confirmation #: ${r.confirmation} (please show it when you arrive)`, '',
     ...releaseText(), '', `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
@@ -182,13 +186,13 @@ const laDate = (days = 0, now = new Date()) => new Date(now.getTime() + days * 8
 const PICKUP_NOTICE = {
   today: { days: 0, time: '1:30 PM', when: 'today', after: 'after 1:30 PM',
     headline: 'YOUR CHRISTMAS TREE IS READY FOR PICKUP TODAY!',
-    intro: d => `Great news — your free Christmas tree will be available for pickup today, ${d}, after 1:30 PM.` },
+    intro: d => `Great news — your Christmas tree will be available for pickup today, ${d}, after 1:30 PM.` },
   now: { days: 0, time: 'now', when: 'now', after: `available now until ${EVENT.pickupHours.split('–').pop().trim()}`,
     headline: 'YOUR CHRISTMAS TREE IS READY FOR PICKUP NOW!',
-    intro: d => `Great news — your free Christmas tree is ready and available to be picked up now (${d}). Please stop by before pickup hours end today at ${EVENT.pickupHours.split('–').pop().trim()}.` },
+    intro: d => `Great news — your Christmas tree is ready and available to be picked up now (${d}). Please stop by before pickup hours end today at ${EVENT.pickupHours.split('–').pop().trim()}.` },
   tomorrow: { days: 1, time: '12:00 PM (noon)', when: 'tomorrow', after: 'starting at 12:00 PM (noon)',
     headline: 'UPDATE: YOUR TREE WILL BE READY TOMORROW',
-    intro: d => `Thank you for your patience. Due to high demand, your free Christmas tree will be available for pickup tomorrow, ${d}, starting at 12:00 PM (noon). We apologize for any inconvenience and appreciate your understanding.` }
+    intro: d => `Thank you for your patience. Due to high demand, your Christmas tree will be available for pickup tomorrow, ${d}, starting at 12:00 PM (noon). We apologize for any inconvenience and appreciate your understanding.` }
 };
 function pickupNotice(r, kind, now = new Date()) {
   const k = PICKUP_NOTICE[kind];
@@ -200,13 +204,13 @@ function pickupNotice(r, kind, now = new Date()) {
     ? `🎄 Your Christmas tree is ready for pickup today after 1:30 PM — ${r.confirmation}`
     : `🎄 Pickup update: your Christmas tree will be ready tomorrow at 12:00 PM — ${r.confirmation}`;
   const html = shell(`
-<tr><td style="background:${GREEN};padding:9px 16px;" align="center"><div style="color:${GOLD};font-weight:bold;font-size:14px;letter-spacing:2px;">🎄 ${esc(SPONSOR.toUpperCase())} 🎄</div></td></tr>
-<tr><td style="padding:22px 24px 6px;" align="center">
+<tr><td style="background:${GREEN};padding:9px 16px;" align="center"><div style="color:${GOLD};font-weight:bold;font-size:14px;letter-spacing:1px;line-height:1.4;">🎄 ${esc(SPONSOR.toUpperCase())}</div></td></tr>
+<tr><td align="center" style="text-align:center;padding:22px 24px 6px;" align="center">
   <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:${GREEN};line-height:1.25;">${esc(k.headline)}</div>
   <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)},</p>
   <p style="font-size:16px;line-height:1.5;margin:4px 0;">${esc(k.intro(day))}</p>
 </td></tr>
-<tr><td style="padding:8px 24px;">
+<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;">
     <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🕐 PICKUP TIME</div>
     <div style="font-size:18px;font-weight:bold;color:${RED};margin:4px 0 10px;">${esc(day)} — ${esc(k.after)}</div>
@@ -214,30 +218,24 @@ function pickupNotice(r, kind, now = new Date()) {
     <div style="font-size:16px;margin:4px 0 14px;">${esc(EVENT.pickupAddressLine1)}<br>${esc(EVENT.pickupAddressLine2)}</div>
     <a href="${EVENT.directionsUrl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;">Get Directions</a>
   </div></td></tr>
-<tr><td style="padding:8px 24px;">
-  <div style="border-left:4px solid ${GREEN};padding:6px 12px;font-size:15px;line-height:1.55;">
-    <b style="color:${GREEN};">🎄 Tree stands:</b> Tree stand <b>$10</b>, or stand + water bowl <b>$15</b> — available on-site, with installation if needed.
-    <b>If you would like a stand, please let us know before you arrive</b> so we can have it ready for you.
-  </div></td></tr>
 ${reply.html}
 ${deliv.html}
-<tr><td style="padding:8px 24px;">
+<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
-    ${row('Name', esc(r.first_name + ' ' + r.last_name))}
-    ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
+    ${crow('Name', esc(r.first_name + ' ' + r.last_name))}
+    ${crow('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
   </table>
 </td></tr>
-<tr><td style="padding:12px 24px 4px;font-size:15px;line-height:1.5;">
+<tr><td align="center" style="text-align:center;padding:12px 24px 4px;font-size:15px;line-height:1.5;">
   Please show your <b>confirmation number</b> when you arrive. If you have any questions, please call or text <a href="tel:${REPLY_SMS}" style="color:${RED};font-weight:bold;">${esc(REPLY_PHONE)}</a>.
 </td></tr>
 ${releaseBlock(r)}
-<tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
+<tr><td align="center" style="text-align:center;padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Happy holidays from all of us at Christmas in DENA!<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
 </td></tr>`, { preheader: `${SPONSOR} — pickup ${k.when} (${day}) ${k.after} at ${EVENT.pickupAddress}` });
   const text = [SPONSOR.toUpperCase(), '', k.headline, '', `Hi ${r.first_name},`, '', k.intro(day), '',
     `PICKUP TIME: ${day} — ${k.after}`, `PICKUP LOCATION: ${EVENT.pickupAddress}`, `Directions: ${EVENT.directionsUrl}`, '',
-    'TREE STANDS: Tree stand $10, or stand + water bowl $15 — available on-site, with installation if needed. If you would like a stand, please let us know before you arrive so we can have it ready for you.', '',
     ...reply.text, '', ...deliv.text, '',
     `Confirmation #: ${r.confirmation} (please show it when you arrive)`, '',
     ...releaseText(), '', `Questions? Call or text ${REPLY_PHONE}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
@@ -248,7 +246,7 @@ function customerConfirmation(r) {
   const pickup = r.method === 'pickup';
   const subject = `Your Christmas tree is reserved! Confirmation ${r.confirmation} — Christmas in DENA`;
   const details = pickup
-    ? `<tr><td style="padding:6px 24px 4px;">
+    ? `<tr><td align="center" style="text-align:center;padding:6px 24px 4px;">
         <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;">
           <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">📍 PICKUP LOCATION</div>
           <div style="font-size:16px;margin:4px 0 10px;">${esc(EVENT.pickupAddressLine1)}<br>${esc(EVENT.pickupAddressLine2)}</div>
@@ -259,7 +257,7 @@ function customerConfirmation(r) {
           <div style="background:#fff;border-left:4px solid ${RED};padding:10px 12px;margin:0 0 14px;font-size:16px;font-weight:bold;color:${RED};">📣 ${esc(PICKUP_CONTACT)}</div>
           <a href="${EVENT.directionsUrl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;">Get Directions</a>
         </div></td></tr>`
-    : `<tr><td style="padding:6px 24px 4px;">
+    : `<tr><td align="center" style="text-align:center;padding:6px 24px 4px;">
         <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.5;">
           <div style="font-weight:bold;color:${GREEN};font-size:15px;letter-spacing:1px;">🚚 DELIVERY</div>
           Our delivery driver will contact you to schedule your delivery date and time.
@@ -267,27 +265,27 @@ function customerConfirmation(r) {
           ${r.needs_stand ? `<div style="margin-top:8px;font-weight:bold;color:${RED};">🎄 ${esc(standLine(r))}</div>` : ''}
         </div></td></tr>`;
   const html = shell(`
-<tr><td style="padding:22px 24px 6px;" align="center">
+<tr><td align="center" style="text-align:center;padding:22px 24px 6px;" align="center">
   <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:${GREEN};line-height:1.25;">🎄 YOUR CHRISTMAS TREE HAS BEEN RESERVED!</div>
   <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Thank you for registering for Christmas in DENA. We look forward to helping make your holiday season special!</p>
 </td></tr>
-<tr><td style="padding:8px 24px;">
+<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <div style="background:${CREAM};border:2px solid ${GOLD};border-radius:12px;padding:16px;font-size:17px;line-height:1.5;font-weight:bold;color:${RED};">✅ ${esc(pickup ? PICKUP_CONTACT : DELIVERY_CONTACT)}</div>
 </td></tr>
-<tr><td style="padding:8px 24px;">
+<tr><td align="center" style="text-align:center;padding:8px 24px;">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">
-    ${row('Name', esc(r.first_name + ' ' + r.last_name))}
-    ${row('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
-    ${row('Status', 'Reserved ✅')}
-    ${row('Method', esc(methodLabel(r.method)))}
+    ${crow('Name', esc(r.first_name + ' ' + r.last_name))}
+    ${crow('Confirmation #', `<span style="color:${RED};font-size:18px;letter-spacing:1px;">${esc(r.confirmation)}</span>`)}
+    ${crow('Status', 'Reserved ✅')}
+    ${crow('Method', esc(methodLabel(r.method)))}
   </table>
 </td></tr>
 ${details}
-<tr><td style="padding:12px 24px 6px;font-size:15px;line-height:1.5;">
+<tr><td align="center" style="text-align:center;padding:12px 24px 6px;font-size:15px;line-height:1.5;">
   🎄 <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b>${pickup ? ' — available on-site, with installation if needed.' : ' — paid upon delivery. Need one? Call or text ' + esc(EVENT.phone) + '.'}
 </td></tr>
 ${releaseBlock(r)}
-<tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
+<tr><td align="center" style="text-align:center;padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   One Christmas tree per household. Please keep this email — show your confirmation number when you arrive.
   Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you registered at waynesfashion.com/trees. We will only contact you about your Christmas tree reservation — you have not been added to any marketing list.
@@ -307,11 +305,11 @@ ${releaseBlock(r)}
 }
 
 function adminCard(title, color, rowsHtml, note = '') {
-  return shell(`<tr><td style="padding:18px 24px 6px;"><div style="font-size:20px;font-weight:bold;color:${color};">${title}</div>
+  return shell(`<tr><td style="padding:18px 24px 6px;text-align:left;"><div style="font-size:20px;font-weight:bold;color:${color};">${title}</div>
     ${note ? `<p style="font-size:15px;line-height:1.5;margin:8px 0 0;">${note}</p>` : ''}</td></tr>
     ${rowsHtml ? `<tr><td style="padding:8px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #eee;border-radius:10px;">${rowsHtml}</table></td></tr>` : ''}
     <tr><td style="padding:10px 24px 20px;"><a href="${EVENT.siteUrl}/admin/trees/" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:11px 20px;border-radius:30px;">Open the Christmas in DENA dashboard</a>
-    <div style="font-size:12px;color:#888;margin-top:10px;">Internal notification — do not forward. Contains customer contact information.</div></td></tr>`);
+    <div style="font-size:12px;color:#888;margin-top:10px;">Internal notification — do not forward. Contains customer contact information.</div></td></tr>`, { center: false });
 }
 
 function regRows(r) {
