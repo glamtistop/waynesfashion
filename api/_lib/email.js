@@ -230,7 +230,6 @@ ${deliv.html}
 <tr><td style="padding:12px 24px 4px;font-size:15px;line-height:1.5;">
   Please show your <b>confirmation number</b> when you arrive. If you have any questions, please call or text <a href="tel:${REPLY_SMS}" style="color:${RED};font-weight:bold;">${esc(REPLY_PHONE)}</a>.
 </td></tr>
-<tr><td style="padding:10px 24px 4px;" align="center"><div style="font-size:14px;font-weight:bold;color:${GREEN};letter-spacing:1px;">${esc(SPONSOR)} • Wayne’s Fashion • Print Queen 3D</div></td></tr>
 ${releaseBlock(r)}
 <tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Happy holidays from all of us at Christmas in DENA!<br>
@@ -241,7 +240,7 @@ ${releaseBlock(r)}
     'TREE STANDS: Tree stand $10, or stand + water bowl $15 — available on-site, with installation if needed. If you would like a stand, please let us know before you arrive so we can have it ready for you.', '',
     ...reply.text, '', ...deliv.text, '',
     `Confirmation #: ${r.confirmation} (please show it when you arrive)`, '',
-    ...releaseText(), '', `Questions? Call or text ${REPLY_PHONE}.`, '', `${SPONSOR} • Wayne’s Fashion • Print Queen 3D`].join('\n');
+    ...releaseText(), '', `Questions? Call or text ${REPLY_PHONE}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
 
