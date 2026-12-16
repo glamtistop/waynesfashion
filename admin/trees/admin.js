@@ -19,7 +19,7 @@
   /* message after saving a fulfillment change; pickups/deliveries email the admins automatically */
   function savedMsg(r, status, j) {
     const name = `${r.first_name} ${r.last_name}`, done = status === 'picked_up' || status === 'delivered';
-    const mail = !done ? '' : j.email === 'sent' ? ' Admins emailed.' : j.email ? ' (Admin email could not be sent.)' : '';
+    const mail = '';
     toast(`✅ Changes saved — ${name}: ${FUL[status]}.${mail}`, false, true);
   }
 
@@ -175,7 +175,7 @@
     const people = data.registrations.filter(r => selected.has(r.id));
     if (!people.length) return;
     const names = people.slice(0, 12).map(r => '• ' + r.first_name + ' ' + r.last_name).join('\n') + (people.length > 12 ? `\n…and ${people.length - 12} more` : '');
-    if (!confirm(`Email ${people.length} ${people.length === 1 ? 'person' : 'people'}: “We got your reservation! We will email you when your tree is ready for pickup.”\n(includes pickup details, stand prices and 310-936-1893)\n\n${names}\n\nSend now?`)) return;
+    if (!confirm(`Email ${people.length} ${people.length === 1 ? 'person' : 'people'}: “We got your reservation! We will contact you once your tree is available for pickup.”\n(includes pickup details, stand prices and 310-936-1893)\n\n${names}\n\nSend now?`)) return;
     $('recvBtn').disabled = true; $('recvBtn').textContent = 'Sending…';
     try {
       const j = await api('send_received', { ids: people.map(r => r.id) });
@@ -212,7 +212,7 @@
     const word = r.method === 'delivery' ? 'delivered' : 'picked up', name = `${r.first_name} ${r.last_name}`;
     const status = cb.checked ? (r.method === 'delivery' ? 'delivered' : 'picked_up')
       : (r.method === 'delivery' ? (r.delivery_scheduled_for ? 'delivery_scheduled' : 'delivery_requested') : 'awaiting_pickup');
-    if (!confirm(cb.checked ? `Mark ${name} (${r.confirmation}) as ${word}?\nAn email will be sent to the admins.` : `Undo — mark ${name} as NOT ${word}?`)) { cb.checked = !cb.checked; return; }
+    if (!confirm(cb.checked ? `Mark ${name} (${r.confirmation}) as ${word}?` : `Undo — mark ${name} as NOT ${word}?`)) { cb.checked = !cb.checked; return; }
     cb.disabled = true;
     try {
       const j = await api('fulfillment', { id: r.id, status });
@@ -243,7 +243,7 @@
   async function sendUpdate(resend) {
     const n = resend ? data.stats.confirmed : data.stats.updateNotSent;
     if (!n) return toast('Everyone has already been emailed.');
-    if (!confirm(`Email ${n} ${n === 1 ? 'person' : 'people'} now:\n“We will email you when your tree is ready for pickup.”\n\nSend?`)) return;
+    if (!confirm(`Email ${n} ${n === 1 ? 'person' : 'people'} now:\n“We will contact you once your tree is available for pickup.”\n\nSend?`)) return;
     $('updSend').disabled = true; $('updSend').textContent = 'Sending…';
     try {
       const j = await api('send_update', { resend });
@@ -338,7 +338,7 @@
     D.querySelectorAll('[data-ful]').forEach(b => b.onclick = () => {
       const s = b.dataset.ful;
       if (s === 'delivery_scheduled' && !q('#xSched').value.trim()) { toast('Enter the delivery date & time first.', true); return q('#xSched').focus(); }
-      if ((s === 'picked_up' || s === 'delivered') && r.fulfillment_status !== s && !confirm(`Mark ${r.first_name} ${r.last_name} as ${FUL[s].toLowerCase()}?\nAn email will be sent to the admins.`)) return;
+      if ((s === 'picked_up' || s === 'delivered') && r.fulfillment_status !== s && !confirm(`Mark ${r.first_name} ${r.last_name} as ${FUL[s].toLowerCase()}?`)) return;
       api('fulfillment', { id, status: s, scheduledFor: q('#xSched') ? q('#xSched').value : undefined })
         .then(j => { savedMsg(r, s, j); return load(); }).catch(e => toast(e.message, true));
     });

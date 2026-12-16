@@ -190,8 +190,8 @@
     $('dMethod').textContent = rec.method === 'delivery' ? 'Delivery (we will contact you)' : 'Pickup';
     $('dPickup').hidden = rec.method !== 'pickup';
     $('dDelivery').hidden = rec.method !== 'delivery';
-    $('dGot').innerHTML = rec.method === 'delivery' ? '✅ <b>We got your reservation!</b> Our team will contact you to schedule your delivery date and time.'
-      : '✅ <b>We got your reservation!</b> We will email you when your tree is ready for pickup. Please wait for our email before coming to pick it up.';
+    $('dGot').innerHTML = rec.method === 'delivery' ? '✅ <b>We got your reservation!</b> Our delivery driver will contact you to schedule your delivery date and time.'
+      : '✅ <b>We got your reservation!</b> We will contact you once your tree is available for pickup. Please wait to hear from us before coming to pick it up.';
     $('dStand').hidden = !(rec.method === 'delivery' && rec.needsStand);
     $('dStand').innerHTML = rec.standBowl ? '<b>🎄 Tree stand + water bowl requested: $15, paid upon delivery.</b>' : '<b>🎄 Tree stand requested: $10, paid upon delivery.</b>';
     $('dEmail').textContent = emailStatus === 'sent' ? `A confirmation email has been sent to ${email}.`

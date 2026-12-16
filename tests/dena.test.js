@@ -133,8 +133,10 @@ test('successful pickup registration: confirmation, emails, admin notification',
   assert.ok(cust, 'customer email sent');
   assert.match(cust.subject, new RegExp(r.body.registration.confirmation));
   assert.match(cust.html, /YOUR CHRISTMAS TREE HAS BEEN RESERVED!/); assert.match(cust.html, /2308 N\. Lincoln Ave\./); assert.match(cust.html, /Get Directions/); assert.match(cust.html, /stand \+ water bowl \$15/i);
-  const adm = sent.find(m => m.to.includes('owner@example.com'));
-  assert.ok(adm && adm.to.includes('staff@example.com')); assert.match(adm.html, /555-0101/); assert.match(adm.subject, /pickup/);
+  assert.match(cust.text, /We got your reservation! We will contact you once your tree is available for pickup/);
+  await new Promise(x => setTimeout(x, 300));
+  assert.equal(sent.filter(m => JSON.stringify(m.to).includes('owner@example.com') || JSON.stringify(m.to).includes('printqueen3d@gmail.com')).length, 0, 'no admin/staff copies — customer only');
+  assert.equal(sent.length, 1, 'exactly one email per reservation');
   assert.equal(JSON.stringify(r.body).includes('60'), false, 'response never discloses inventory');
 });
 
@@ -144,10 +146,8 @@ test('delivery: inside 5 miles accepted; outside rejected with exact message; ba
   assert.equal(ok.status, 201); assert.equal(ok.body.registration.method, 'delivery');
   const row = (await sql(`SELECT * FROM dena_registrations WHERE confirmation=$1`, [ok.body.registration.confirmation]))[0];
   assert.equal(row.fulfillment_status, 'delivery_requested'); assert.equal(row.address_verified, true); assert.ok(row.distance_miles < 5);
-  const adm = await emailsWhere(m => m.to.includes('owner@example.com') && /DELIVERY/.test(m.subject));
-  assert.match(adm[0].html, /2250 N Lake Ave, Apt 4, Altadena, CA 91001/);
   const cust = sent.find(m => m.subject.includes(ok.body.registration.confirmation) && !m.to.includes('owner@example.com'));
-  assert.match(cust.html, /contact you directly to coordinate a delivery date and time/);
+  assert.match(cust.html, /Our delivery driver will contact you to schedule your delivery date and time/); assert.match(cust.html, /2250 N Lake Ave, Apt 4, Altadena, CA 91001/); assert.match(cust.text, /stand \+ water bowl \$15 — paid upon delivery/);
 
   assert.equal(row.needs_stand, false);
   assert.ok(!/Tree stand requested/.test(cust.html));
@@ -161,16 +161,13 @@ test('delivery: inside 5 miles accepted; outside rejected with exact message; ba
   const st = await reg({ method: 'delivery', needsStand: 'yes', standAck: true, street: '2252 N Lake Ave', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
   assert.equal(st.status, 201); assert.equal(st.body.registration.needsStand, true);
   assert.equal((await sql(`SELECT needs_stand FROM dena_registrations WHERE confirmation=$1`, [st.body.registration.confirmation]))[0].needs_stand, true);
-  const stAdm = await emailsWhere(m => m.to.includes('owner@example.com') && m.subject.includes(st.body.registration.confirmation));
-  assert.match(stAdm[0].subject, /STAND \$10/); assert.match(stAdm[0].html, /collect \$10/);
+  assert.equal((await emailsWhere(m => m.to.includes('owner@example.com') && m.subject.includes(st.body.registration.confirmation), 300)).length, 0, 'no admin copy');
   const stCust = sent.find(m => m.subject.includes(st.body.registration.confirmation) && !m.to.includes('owner@example.com'));
   assert.match(stCust.html, /Tree stand requested: \$10, paid upon delivery/);
   const bw = await reg({ method: 'delivery', needsStand: 'bowl', street: '2254 N Lake Ave', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
   assert.equal(bw.status, 422); assert.match(bw.body.errors.standAck, /\$15/);
   const bw2 = await reg({ method: 'delivery', needsStand: 'bowl', standAck: true, street: '2254 N Lake Ave', city: 'Altadena', state: 'CA', deliveryZip: '91001' });
   assert.equal(bw2.status, 201); assert.equal(bw2.body.registration.standBowl, true);
-  const bwAdm = await emailsWhere(m => m.to.includes('owner@example.com') && m.subject.includes(bw2.body.registration.confirmation));
-  assert.match(bwAdm[0].subject, /STAND & BOWL \$15/);
   const bwCust = await emailsWhere(m => m.subject.includes(bw2.body.registration.confirmation) && !m.to.includes('owner@example.com'));
   assert.match(bwCust[0].html, /stand \+ water bowl requested: \$15/);
   const pk = await reg({ method: 'pickup', needsStand: 'yes', standAck: true });
@@ -245,10 +242,7 @@ test('simultaneous registrations never exceed 60; registration closes automatica
   assert.equal((await status()).open, false);
   const late = await reg();
   assert.equal(late.status, 409); assert.equal(late.body.code, 'CLOSED');
-  const low = await emailsWhere(m => /only 5 trees left/.test(m.subject));
-  const full = await emailsWhere(m => /all Christmas trees have been claimed/.test(m.subject));
-  assert.equal(low.length, 1, 'low-stock notice sent once at 5 remaining');
-  assert.equal(full.length, 1, 'all-claimed notice sent once');
+  assert.equal(sent.filter(m => JSON.stringify(m.to).includes('owner@example.com')).length, 0, 'registrations send no admin emails (customer only)');
   const confs = await sql('SELECT confirmation FROM dena_registrations');
   assert.equal(new Set(confs.map(c => c.confirmation)).size, confs.length, 'confirmation numbers are unique');
   const list = await admin('list');
@@ -317,16 +311,15 @@ test('ornament recipients: max 10, even with simultaneous selections; notificati
   assert.equal(list.ornamentsSelected, 10); assert.equal(list.ornamentLimit, 10);
 });
 
-test('check off picked up emails the admins; undo works; renewed session cookie', async () => {
+test('check off picked up is saved without emails; undo works; renewed session cookie', async () => {
   const st0 = (await admin('list')).body.stats; await admin('inventory', { total: st0.totalInventory + 5, reason: 'test room' });
   const rr = await reg(); assert.ok(rr.body.registration, JSON.stringify(rr.body)); const r = rr.body.registration;
   const id = (await admin('list')).body.registrations.find(x => x.confirmation === r.confirmation).id;
   const res = await admin('fulfillment', { id, status: 'picked_up' });
   assert.equal(res.body.registration.fulfillment_status, 'picked_up');
   assert.match(res.headers.get('set-cookie') || '', /dena_admin=/, 'session renewed while in use');
-  const m = await emailsWhere(e => /Tree picked up/.test(e.subject) && e.subject.includes(r.confirmation));
-  assert.equal(m.length, 1); assert.ok(m[0].to.includes('nelsonfashionfactory@gmail.com'));
-  assert.equal((await admin('fulfillment', { id, status: 'picked_up' })).body.email, null, 'no duplicate email');
+  assert.equal(res.body.email, null);
+  assert.equal((await emailsWhere(e => /Tree picked up/.test(e.subject) && e.subject.includes(r.confirmation), 300)).length, 0, 'no email on pickup');
   assert.equal((await admin('fulfillment', { id, status: 'awaiting_pickup' })).body.registration.fulfillment_status, 'awaiting_pickup');
 });
 
@@ -334,7 +327,7 @@ test('confirmation says we will contact you; email-everyone update sends once pe
   const st0 = (await admin('list')).body.stats; await admin('inventory', { total: st0.totalInventory + 3, reason: 'test room' });
   const r = (await reg()).body.registration;
   const conf = await emailsWhere(e => e.subject && e.subject.includes(r.confirmation) && /reserved/i.test(e.subject));
-  assert.match(conf[0].text, /We got your reservation! We will email you when your tree is ready for pickup/);
+  assert.match(conf[0].text, /We got your reservation! We will contact you once your tree is available for pickup/);
   assert.match(conf[0].html, /We got your reservation!/);
   assert.ok((await admin('list')).body.registrations.find(x => x.confirmation === r.confirmation).update_sent_at, 'new confirmations count as updated');
   await sql("UPDATE dena_registrations SET update_sent_at = NULL WHERE reservation_status = 'active'");
@@ -344,8 +337,8 @@ test('confirmation says we will contact you; email-everyone update sends once pe
   assert.equal(j.sent, active); assert.equal(j.failed, 0);
   const ups = sent.slice(before);
   assert.equal(ups.length, active);
-  assert.ok(ups.every(e => /we'll email you when your Christmas tree is ready|We'll contact you/i.test(e.subject) && e.to.length === 1));
-  assert.ok(ups.some(e => /We got your reservation! We will email you when your tree is ready for pickup/.test(e.text)));
+  assert.ok(ups.every(e => /we.ll contact you when your Christmas tree is ready|delivery driver will contact you/i.test(e.subject) && e.to.length === 1));
+  assert.ok(ups.some(e => /We got your reservation! We will contact you once your tree is available for pickup/.test(e.text)));
   assert.equal((await admin('list')).body.stats.updateNotSent, 0);
   assert.equal((await admin('send_update', {})).body.sent, 0, 'nobody emailed twice');
 });
@@ -384,8 +377,7 @@ test('delivery driver link: read-only data, CSV, mark delivered; bad/old links r
   const before = sent.length;
   const m = await post('/api/trees/driver', { k: tok, action: 'delivered', id: del.id });
   assert.equal(m.status, 200); assert.equal(m.body.status, 'delivered');
-  const em = await emailsWhere(e => /Tree delivered/.test(e.subject) && e.subject.includes(del.confirmation));
-  assert.ok(em.length >= 1 && sent.length > before, 'admins emailed');
+  assert.equal((await emailsWhere(e => /Tree delivered/.test(e.subject) && e.subject.includes(del.confirmation), 300)).length, 0, 'no email on delivered');
   const pick = d.registrations.find(r => r.method === 'pickup');
   assert.equal((await post('/api/trees/driver', { k: tok, action: 'delivered', id: pick.id })).status, 422, 'cannot touch pickups');
   assert.equal((await post('/api/trees/driver', { k: tok, action: 'cancel', id: del.id })).status, 400, 'no other actions');
@@ -479,7 +471,7 @@ test('selected people get the "we received your reservation" email (pickup + del
   const j = (await admin('send_received', { ids: [p.id, d.id, ...(canceled ? [canceled.id] : [])] })).body;
   assert.equal(j.sent, 2); assert.equal(j.skipped, canceled ? 1 : 0);
   const pm = sent.find(m => JSON.stringify(m.to).includes(p.email)), dm = sent.find(m => JSON.stringify(m.to).includes(d.email));
-  assert.match(pm.text, /We got your reservation! We will email you when your tree is ready for pickup/);
+  assert.match(pm.text, /We got your reservation! We will contact you once your tree is available for pickup/);
   assert.match(pm.text, /310-936-1893/); assert.match(pm.text, /Tree stand \$10, or stand \+ water bowl \$15/); assert.match(pm.text, /2308 N\. Lincoln/);
   assert.match(dm.text, /schedule your delivery/); assert.match(dm.text, /\$15 — paid upon delivery/);
   assert.equal((await admin('send_received', { ids: [] })).status, 422);

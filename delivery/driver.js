@@ -71,7 +71,7 @@
       const res = await fetch('/api/trees/driver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: K, action: 'delivered', id, undo }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Could not save. Try again.');
-      toast(undo ? `${r.name} marked not delivered` : `✅ Saved — ${r.name}: Delivered. Admin notified.`);
+      toast(undo ? `${r.name} marked not delivered` : `✅ Saved — ${r.name}: Delivered.`);
       await load();
     } catch (e) { toast(e.message, true); }
   }

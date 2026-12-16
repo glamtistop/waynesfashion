@@ -141,13 +141,10 @@ async function register(body, ctx = {}) {
   if (result.duplicate) return err(409, { code: 'DUPLICATE', error: dupMessage() });
   if (result.replay) return err(200, { ok: true, replay: true, registration: publicView(result.row), emailStatus: result.row.email_status });
 
-  // Emails go out after the reservation is committed; a failed email never cancels or duplicates the reservation.
+  // One email, to the customer only (no admin/staff copies). It goes out after the reservation is committed;
+  // a failed email never cancels or duplicates the reservation.
   const r = result.row;
-  const [cust] = await Promise.allSettled([
-    mail.send(r.email, mail.customerConfirmation(r)),
-    mail.sendOrder(mail.adminNewRegistration(r, result.remaining)),
-    sendInventoryNotices(result.notices)
-  ]);
+  const [cust] = await Promise.allSettled([mail.send(r.email, mail.customerConfirmation(r))]);
   const emailStatus = cust.status === 'fulfilled' ? cust.value.status : 'failed';
   const emailError = cust.status === 'fulfilled' ? (cust.value.error || null) : String(cust.reason && cust.reason.message || cust.reason).slice(0, 300);
   // The email provider rejected the address itself (HTTP 422): the order is not processed — the tree goes back and the person is asked to fix their email.
@@ -266,12 +263,8 @@ async function adminSetFulfillment(id, status, actor, scheduledFor) {
     await audit(c, actor, 'status', r.id, null, null, `${r.confirmation}: ${FULFILL_LABEL[r.fulfillment_status]} → ${FULFILL_LABEL[status]}${status === 'delivery_scheduled' ? ' (' + sched + ')' : ''}`);
     return { ok: true, registration: adminRow(row), row };
   });
-  // Email the admins when a tree is checked off as picked up / delivered (never blocks the update)
-  let email = null;
-  if (['picked_up', 'delivered'].includes(status) && before !== status) {
-    email = (await mail.sendAdmin(mail.adminFulfilled(out.row, actor)).catch(() => ({ status: 'failed' }))).status;
-  }
-  return { ok: true, registration: out.registration, email };
+  // Picked up / delivered is recorded on the admin page only — no emails are sent.
+  return { ok: true, registration: out.registration, email: null };
 }
 
 async function adminContacted(id, contacted, actor) {
