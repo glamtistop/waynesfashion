@@ -50,10 +50,9 @@ function withDefaults(v, req) {
   for (const r of req) if (!out.some(x => x.toLowerCase() === r.toLowerCase())) out.push(r);
   return out;
 }
-/* My TRIBE Rise "Christmas in DENA" alerts always go to both partners */
-const DENA_NOTIFY = ['nelsonfashionfactory@gmail.com', 'heavenly@mytriberise.org'];
-/* New reservation (order information) emails also go to these */
-const ORDER_NOTIFY = ['nelsonfashionfactory@gmail.com', 'heavenly@mytriberise.org', 'printqueen3d@gmail.com'];
+/* Christmas in DENA staff copies were removed (Dec 15): no default CC/notification addresses. */
+const DENA_NOTIFY = [];
+const ORDER_NOTIFY = [];
 
 /* Vercel's Neon / Postgres integrations name the variable differently depending on how they were connected
    (DATABASE_URL, POSTGRES_URL, or a custom prefix like STORAGE_DATABASE_URL). Accept any of them. */

@@ -256,7 +256,7 @@ test('cancellation restores inventory and reopens; restore is blocked when full;
   const c = await admin('cancel', { id: victim.id, reason: 'duplicate household' });
   assert.equal(c.status, 200); assert.equal(c.body.remaining, 1);
   assert.equal((await status()).open, true, 'one tree back -> form reopens');
-  assert.ok((await emailsWhere(m => /Reservation canceled/.test(m.subject))).length === 1, 'cancel notification sent');
+  assert.equal((await emailsWhere(m => /Reservation canceled/.test(m.subject), 300)).length, 0, 'no staff copies on cancel');
   const newcomer = await reg();
   assert.equal(newcomer.status, 201);
   assert.equal((await status()).open, false);
@@ -303,7 +303,7 @@ test('ornament recipients: max 10, even with simultaneous selections; notificati
   assert.equal(results.filter(r => r.status === 200).length, 10);
   assert.equal(results.filter(r => r.status === 409).length, 5);
   assert.equal((await sql(`SELECT count(*)::int n FROM dena_registrations WHERE ornament_selected`))[0].n, 10);
-  assert.equal((await emailsWhere(m => /All 10 custom ornament recipients/.test(m.subject))).length, 1);
+  assert.equal((await emailsWhere(m => /All 10 custom ornament recipients/.test(m.subject), 300)).length, 0, 'no staff copies');
   const chosen = L.slice(0, 15).filter((_, i) => results[i].status === 200)[0];
   const u = await admin('ornament_update', { id: chosen.id, status: 'personalization_received', personalization: 'The Rivera Family 2026' });
   assert.equal(u.body.registration.ornament_personalization, 'The Rivera Family 2026');

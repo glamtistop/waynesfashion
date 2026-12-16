@@ -280,7 +280,8 @@ async function send(to, msg) {
   } catch (e) { console.error('[email] error', e.message); return { status: 'failed', error: (e.name === 'AbortError' ? 'timeout' : e.message).slice(0, 300) }; }
   finally { clearTimeout(t); }
 }
-const sendAdmin = msg => send(config().adminNotify, msg);
+/* Christmas in DENA sends no staff/admin copies (no CC list): everything is on the admin page. */
+const sendAdmin = async () => ({ status: 'off' });
 /* many separate emails in one Resend call (max 100 each): [{to, msg}] -> {status, error?} */
 async function sendBatch(items) {
   const c = config();
@@ -297,6 +298,6 @@ async function sendBatch(items) {
   } catch (e) { return { status: 'failed', error: e.message }; } finally { clearTimeout(t); }
 }
 /* new reservations: admin alert list plus the order-information recipients (no duplicates) */
-const sendOrder = msg => { const c = config(), seen = new Set(); return send([...c.adminNotify, ...c.orderNotify].filter(e => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())), msg); };
+const sendOrder = async () => ({ status: 'off' });
 
 module.exports = { customerConfirmation, readyForPickup, reservationUpdate, PICKUP_CONTACT, DELIVERY_CONTACT, adminNewRegistration, adminLowStock, adminFull, adminCanceled, adminFulfilled, adminOrnamentsFull, send, sendAdmin, sendOrder, sendBatch, fullAddress, mapsLink };
