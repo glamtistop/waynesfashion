@@ -37,6 +37,24 @@ ${inner}
 
 const row = (k, v) => `<tr><td style="padding:7px 10px;color:#666;font-size:14px;white-space:nowrap;vertical-align:top;">${esc(k)}</td><td style="padding:7px 10px;font-size:15px;font-weight:bold;">${v}</td></tr>`;
 
+const REPLY_PHONE = '310-936-1893', REPLY_SMS = '+13109361893';
+const smsLink = body => `sms:${REPLY_SMS}?&body=${encodeURIComponent(body)}`;
+
+/* "No longer need your tree?" — in every customer email: text us so the tree can go to another family; no reply in 24 hours = removed */
+function releaseBlock(r) {
+  const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
+  const link = smsLink(`I no longer need my Christmas tree. Please donate it to another family and remove me from the list.\n${who}`);
+  return `<tr><td style="padding:8px 24px;">
+  <div style="background:#fff5f5;border:2px dashed ${RED};border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.55;">
+    <div style="font-weight:bold;color:${RED};font-size:16px;">❤️ No longer need your tree? Please let us know ASAP</div>
+    <div style="margin:6px 0 10px;">If you no longer need your Christmas tree, please text us as soon as possible at <b>${esc(REPLY_PHONE)}</b> so your tree can be donated to another family and we can remove you from the donation list.
+    <b>If we don’t hear from you within 24 hours, we will automatically remove you from the donation list.</b></div>
+    <a href="${link}" style="display:inline-block;background:${RED};color:#fff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:30px;">Text us: I no longer need my tree</a>
+  </div></td></tr>`;
+}
+const releaseText = () => ['NO LONGER NEED YOUR TREE? PLEASE LET US KNOW ASAP',
+  `If you no longer need your Christmas tree, please text us as soon as possible at ${REPLY_PHONE} so your tree can be donated to another family and we can remove you from the donation list. If we don't hear from you within 24 hours, we will automatically remove you from the donation list.`];
+
 const standLine = r => r.stand_bowl ? 'Tree stand + water bowl requested: $15, paid upon delivery.' : 'Tree stand requested: $10, paid upon delivery.';
 const standShort = r => r.stand_bowl ? 'Stand + water bowl — $15, paid upon delivery' : 'Stand — $10, paid upon delivery';
 const ONSITE = 'Tree stand $10, or stand + water bowl $15 — available on-site, with installation if needed.';
@@ -67,6 +85,7 @@ function reservationUpdate(r) {
 <tr><td style="padding:10px 24px 4px;font-size:15px;line-height:1.5;">
   🎄 <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b>${pickup ? ' — available on-site, with installation if needed.' : ' — paid upon delivery. Need one? Call or text ' + esc(EVENT.phone) + '.'}
 </td></tr>
+${releaseBlock(r)}
 <tr><td style="padding:10px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Please keep your confirmation number. Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
@@ -74,14 +93,12 @@ function reservationUpdate(r) {
   const text = [`Hi ${r.first_name}, thank you for registering for Christmas in DENA!`, '', msg, '', `Confirmation #: ${r.confirmation}`, `Method: ${methodLabel(r.method)}`,
     ...(pickup ? [`Pickup location: ${EVENT.pickupAddress}`, `Pickup dates: ${EVENT.pickupDates}`, `Pickup hours: ${EVENT.pickupHours}`] : [`Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [standLine(r)] : [])]),
     '', pickup ? ONSITE : `Tree stand $10, or stand + water bowl $15 — paid upon delivery. Need one? Call or text ${EVENT.phone}.`,
-    '', `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
+    '', ...releaseText(), '', `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
 
 /* "Your tree is ready for pickup" — sent from the admin page to the people you select */
 /* Text-back line for the "ready for pickup" email: 1 = needs a stand, 2 = doesn't, plus arrival time. */
-const REPLY_PHONE = '310-936-1893', REPLY_SMS = '+13109361893';
-const smsLink = body => `sms:${REPLY_SMS}?&body=${encodeURIComponent(body)}`;
 function standReply(r) {
   const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
   const none = smsLink(`1 - I don't need a stand. Arriving around: \n${who}`);
@@ -143,6 +160,7 @@ ${reply.html}
 <tr><td style="padding:12px 24px 6px;font-size:15px;line-height:1.5;">
   Please show your <b>confirmation number</b> when you arrive. <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b> — available on-site, if needed.
 </td></tr>
+${releaseBlock(r)}
 <tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
@@ -151,7 +169,7 @@ ${reply.html}
     ...reply.text, '',
     `PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, `Directions: ${EVENT.directionsUrl}`, '',
     `Confirmation #: ${r.confirmation} (please show it when you arrive)`, ONSITE, '',
-    `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
+    ...releaseText(), '', `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
 }
 
@@ -213,6 +231,7 @@ ${deliv.html}
   Please show your <b>confirmation number</b> when you arrive. If you have any questions, please call or text <a href="tel:${REPLY_SMS}" style="color:${RED};font-weight:bold;">${esc(REPLY_PHONE)}</a>.
 </td></tr>
 <tr><td style="padding:10px 24px 4px;" align="center"><div style="font-size:14px;font-weight:bold;color:${GREEN};letter-spacing:1px;">${esc(SPONSOR)} • Wayne’s Fashion • Print Queen 3D</div></td></tr>
+${releaseBlock(r)}
 <tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   Happy holidays from all of us at Christmas in DENA!<br>
   You received this email because you reserved a tree at waynesfashion.com/trees.
@@ -222,7 +241,7 @@ ${deliv.html}
     'TREE STANDS: Tree stand $10, or stand + water bowl $15 — available on-site, with installation if needed. If you would like a stand, please let us know before you arrive so we can have it ready for you.', '',
     ...reply.text, '', ...deliv.text, '',
     `Confirmation #: ${r.confirmation} (please show it when you arrive)`, '',
-    `Questions? Call or text ${REPLY_PHONE}.`, '', `${SPONSOR} • Wayne’s Fashion • Print Queen 3D`].join('\n');
+    ...releaseText(), '', `Questions? Call or text ${REPLY_PHONE}.`, '', `${SPONSOR} • Wayne’s Fashion • Print Queen 3D`].join('\n');
   return { subject, html, text };
 }
 
@@ -268,6 +287,7 @@ ${details}
 <tr><td style="padding:12px 24px 6px;font-size:15px;line-height:1.5;">
   🎄 <b style="color:${GREEN};">Tree stand $10</b>, or <b style="color:${GREEN};">stand + water bowl $15</b>${pickup ? ' — available on-site, with installation if needed.' : ' — paid upon delivery. Need one? Call or text ' + esc(EVENT.phone) + '.'}
 </td></tr>
+${releaseBlock(r)}
 <tr><td style="padding:4px 24px 18px;font-size:13px;color:#666;line-height:1.5;">
   One Christmas tree per household. Please keep this email — show your confirmation number when you arrive.
   Questions? Call or text <a href="tel:+13109361893" style="color:${RED};">${esc(EVENT.phone)}</a>.<br>
@@ -282,7 +302,7 @@ ${details}
       ? [`PICKUP LOCATION: ${EVENT.pickupAddress}`, `PICKUP DATES: ${EVENT.pickupDates}`, `PICKUP HOURS: ${EVENT.pickupHours}`, '', PICKUP_CONTACT, `Directions: ${EVENT.directionsUrl}`]
       : ['Our delivery driver will contact you to schedule your delivery date and time.', `Delivery address: ${fullAddress(r)}`, ...(r.needs_stand ? [standLine(r)] : [])]),
     '', pickup ? ONSITE : `Tree stand $10, or stand + water bowl $15 — paid upon delivery. Need one? Call or text ${EVENT.phone}.`, '',
-    `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'
+    ...releaseText(), '', `Questions? Call or text ${EVENT.phone}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'
   ].join('\n');
   return { subject, html, text };
 }
