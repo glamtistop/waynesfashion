@@ -72,6 +72,8 @@
     ];
     if (s.canceled) tiles.push(['Canceled reservations — tap to see who', s.canceled, 'tap', 'canceled']);
     if (s.emailFailures) tiles.push(['Confirmation emails failed — tap to see who', s.emailFailures, 'warn tap', 'failed']);
+    $('retryBar').hidden = !s.emailFailures;
+    $('retryBtn').textContent = `📧 Retry all ${s.emailFailures} failed confirmation email${s.emailFailures === 1 ? '' : 's'}`;
     $('stats').innerHTML = tiles.map(([l, n, c, k]) => `<div class="stat ${c || ''}" ${k ? `data-show="${k}" role="button" tabindex="0"` : ''}><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('');
     $('openPill').textContent = st.open ? 'OPEN' : 'CLOSED'; $('openPill').className = 'pill ' + (st.open ? 'open' : 'closed');
     $('openWhy').textContent = st.open ? '' : (!st.registrationOpen ? '(closed manually)' : '(all trees claimed)');
@@ -131,6 +133,14 @@
       <td>${r.ornament_selected ? `<span class="pill o-yes">✨ ${esc(ORN[r.ornament_status])}</span>` : ''}</td>
       <td style="max-width:220px">${esc((r.notes || '').slice(0, 120))}</td></tr>`).join('') : '<tr><td colspan="14" class="muted" style="padding:18px">No registrations match.</td></tr>';
   }
+  $('retryBtn').onclick = async () => {
+    const b = $('retryBtn'); if (!confirm('Resend the confirmation email to everyone whose email failed?')) return;
+    b.disabled = true; const t = b.textContent; b.textContent = 'Sending… please wait';
+    try { const j = await api('retry_failed', {});
+      toast(j.failed ? `Sent ${j.sent}; ${j.failed} still failed${j.error ? ' — ' + j.error : ''}` : `✅ Confirmation email sent to ${j.sent} ${j.sent === 1 ? 'person' : 'people'}`, !!j.failed, !j.failed);
+      await load();
+    } catch (e) { toast(e.message, true); } finally { b.disabled = false; if (b.textContent === 'Sending… please wait') b.textContent = t; }
+  };
   $('stats').addEventListener('click', e => {
     const t = e.target.closest('[data-show]'); if (!t) return;
     $('q').value = ''; $('fMethod').value = ''; $('fFul').value = ''; $('fOrn').value = '';

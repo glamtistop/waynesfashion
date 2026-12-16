@@ -487,6 +487,21 @@ async function adminOrnamentUpdate(id, status, personalization, actor) {
   });
 }
 
+/* Resend the confirmation email to everyone whose confirmation failed (skips never-email and canceled). One at a time, under the provider's rate limit. */
+async function adminRetryFailed(actor) {
+  const rows = (await query(`SELECT * FROM dena_registrations WHERE reservation_status = 'active' AND NOT no_email AND email_status <> 'sent' AND email_status NOT LIKE 'not sent%' ORDER BY id`)).rows;
+  let sent = 0, failed = 0, lastError = null;
+  for (const r of rows) {
+    const res = await mail.send(r.email, mail.customerConfirmation(r));
+    await query(`UPDATE dena_registrations SET email_status=$2, email_error=$3, update_sent_at = CASE WHEN $2 = 'sent' THEN now() ELSE update_sent_at END WHERE id=$1`,
+      [r.id, res.status, res.status === 'sent' ? null : (res.error || null)]);
+    if (res.status === 'sent') sent++; else { failed++; lastError = res.status === 'not_configured' ? 'Email is not set up (RESEND_API_KEY).' : res.error; }
+    await new Promise(x => setTimeout(x, 150));
+  }
+  await tx(c => audit(c, actor, 'retry_failed_emails', null, null, null, `Confirmation emails retried: ${sent} sent${failed ? ', ' + failed + ' still failed' : ''}`));
+  return { ok: !failed, sent, failed, error: lastError };
+}
+
 async function adminResend(id, actor) {
   const r = (await query('SELECT * FROM dena_registrations WHERE id=$1', [+id])).rows[0];
   if (!r) throw Object.assign(new Error('Registration not found.'), { status: 404 });
@@ -591,5 +606,5 @@ async function exportCsv(type) {
   return '﻿' + [cols.map(c => csvCell(c[0])).join(','), ...rows.map(r => cols.map(c => csvCell(c[1](r))).join(','))].join('\r\n') + '\r\n';
 }
 
-module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminNoEmail, adminDelete, adminSendUpdate, adminSendReady, adminRestore, adminSetInventory,
+module.exports = { register, publicStatus, adminList, adminUpdate, adminSetFulfillment, adminContacted, adminCancel, adminReplace, adminNoEmail, adminRetryFailed, adminDelete, adminSendUpdate, adminSendReady, adminRestore, adminSetInventory,
   adminSetting, adminOrnamentSelect, adminOrnamentUpdate, adminResend, adminPurge, exportCsv, driverToken, driverOk, driverData, driverDelivered, driverCsv, PURGE_PHRASE, FULFILL_LABEL, publicView };
