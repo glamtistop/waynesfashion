@@ -192,8 +192,10 @@ details summary{cursor:pointer;font-weight:700}
         <span id="selCount">Tick the box next to names to select them</span>
         <button class="btn p" type="button" id="recvBtn" disabled>✉️ Send “we received your reservation” email</button>
         <button class="btn p" type="button" id="readyBtn" disabled>📧 Email selected: tree ready for pickup</button>
+        <button class="btn p" type="button" id="nowBtn" disabled>✅ Email selected: tree ready for pickup NOW</button>
         <button class="btn p" type="button" id="todayBtn" disabled>🕐 Email selected: pickup TODAY after 1:30 PM</button>
         <button class="btn p" type="button" id="tomorrowBtn" disabled>📅 Email selected: pickup TOMORROW at 12 PM (high demand)</button>
+        <a class="btn" href="/api/trees/admin?preview=now" target="_blank" rel="noopener">👁 Preview pickup-now email</a>
         <a class="btn" href="/api/trees/admin?preview=today" target="_blank" rel="noopener">👁 Preview today email</a>
         <a class="btn" href="/api/trees/admin?preview=tomorrow" target="_blank" rel="noopener">👁 Preview tomorrow email</a>
         <button class="btn sm" type="button" id="selClear" hidden>Clear selection</button>

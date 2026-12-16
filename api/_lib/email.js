@@ -165,6 +165,9 @@ const PICKUP_NOTICE = {
   today: { days: 0, time: '1:30 PM', when: 'today', after: 'after 1:30 PM',
     headline: 'YOUR CHRISTMAS TREE IS READY FOR PICKUP TODAY!',
     intro: d => `Great news — your free Christmas tree will be available for pickup today, ${d}, after 1:30 PM.` },
+  now: { days: 0, time: 'now', when: 'now', after: `available now until ${EVENT.pickupHours.split('–').pop().trim()}`,
+    headline: 'YOUR CHRISTMAS TREE IS READY FOR PICKUP NOW!',
+    intro: d => `Great news — your free Christmas tree is ready and available to be picked up now (${d}). Please stop by before pickup hours end today at ${EVENT.pickupHours.split('–').pop().trim()}.` },
   tomorrow: { days: 1, time: '12:00 PM (noon)', when: 'tomorrow', after: 'starting at 12:00 PM (noon)',
     headline: 'UPDATE: YOUR TREE WILL BE READY TOMORROW',
     intro: d => `Thank you for your patience. Due to high demand, your free Christmas tree will be available for pickup tomorrow, ${d}, starting at 12:00 PM (noon). We apologize for any inconvenience and appreciate your understanding.` }
@@ -174,7 +177,8 @@ function pickupNotice(r, kind, now = new Date()) {
   if (!k) throw new Error('Unknown pickup notice: ' + kind);
   const day = laDate(k.days, now);
   const reply = standReply(r), deliv = deliveryOption(r);
-  const subject = kind === 'today'
+  const subject = kind === 'now' ? `🎄 Your Christmas tree is ready — pick it up now! — ${r.confirmation}`
+    : kind === 'today'
     ? `🎄 Your Christmas tree is ready for pickup today after 1:30 PM — ${r.confirmation}`
     : `🎄 Pickup update: your Christmas tree will be ready tomorrow at 12:00 PM — ${r.confirmation}`;
   const html = shell(`

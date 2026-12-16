@@ -412,7 +412,7 @@ async function adminSendPickupNotice(ids, kind, actor) {
   if (!mail.PICKUP_NOTICE[kind]) throw Object.assign(new Error('Unknown email type.'), { status: 422 });
   const list = (Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
   if (!list.length) throw Object.assign(new Error('Select at least one person.'), { status: 422 });
-  const col = kind === 'today' ? 'pickup_today_sent_at' : 'pickup_tomorrow_sent_at';
+  const col = { now: 'pickup_now_sent_at', today: 'pickup_today_sent_at', tomorrow: 'pickup_tomorrow_sent_at' }[kind];
   const rows = (await query('SELECT * FROM dena_registrations WHERE id = ANY($1::int[]) ORDER BY id', [list])).rows;
   const ok = rows.filter(r => r.reservation_status === 'active' && r.method === 'pickup' && !r.no_email);
   const skipped = rows.length - ok.length, now = new Date();
@@ -423,7 +423,7 @@ async function adminSendPickupNotice(ids, kind, actor) {
     if (res.status === 'sent') { sent += chunk.length; await query(`UPDATE dena_registrations SET ${col} = now() WHERE id = ANY($1::int[])`, [chunk.map(r => r.id)]); }
     else { failed += chunk.length; error = res.status === 'not_configured' ? 'Email is not set up (RESEND_API_KEY).' : res.error; }
   }
-  const label = kind === 'today' ? '"Pickup today after 1:30 PM"' : '"Pickup tomorrow at 12:00 PM (high demand)"';
+  const label = { now: '"Ready for pickup now"', today: '"Pickup today after 1:30 PM"', tomorrow: '"Pickup tomorrow at 12:00 PM (high demand)"' }[kind];
   if (sent || failed) await tx(c => audit(c, actor, 'pickup_' + kind + '_email', null, null, null,
     `${label} email: ${sent} sent${failed ? ', ' + failed + ' failed' : ''} — ${ok.map(r => r.confirmation).join(', ')}`.slice(0, 2000)));
   return { ok: !failed, sent, failed, skipped, error };
