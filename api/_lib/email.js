@@ -24,6 +24,7 @@ function shell(inner, { preheader = '', center = true } = {}) {
   <div style="color:#fff;letter-spacing:4px;font-size:12px;font-weight:bold;margin-top:10px;">IN PARTNERSHIP PRESENTS</div>
   <div style="color:${GOLD};font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:bold;letter-spacing:1px;margin-top:4px;">CHRISTMAS IN DENA</div>
 </td></tr>
+${center ? `<tr><td style="background:${GREEN};padding:9px 16px;" align="center"><div style="color:${GOLD};font-weight:bold;font-size:14px;letter-spacing:1px;line-height:1.4;">🎄 TREES SPONSORED BY MY TRIBE RISE</div></td></tr>` : ''}
 ${inner}
 <tr><td align="center" style="text-align:center;padding:18px 12px 8px;border-top:1px solid #eee;" align="center">
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
@@ -204,7 +205,6 @@ function pickupNotice(r, kind, now = new Date()) {
     ? `🎄 Your Christmas tree is ready for pickup today after 1:30 PM — ${r.confirmation}`
     : `🎄 Pickup update: your Christmas tree will be ready tomorrow at 12:00 PM — ${r.confirmation}`;
   const html = shell(`
-<tr><td style="background:${GREEN};padding:9px 16px;" align="center"><div style="color:${GOLD};font-weight:bold;font-size:14px;letter-spacing:1px;line-height:1.4;">🎄 ${esc(SPONSOR.toUpperCase())}</div></td></tr>
 <tr><td align="center" style="text-align:center;padding:22px 24px 6px;" align="center">
   <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:${GREEN};line-height:1.25;">${esc(k.headline)}</div>
   <p style="font-size:16px;line-height:1.5;margin:12px 0 4px;">Hi ${esc(r.first_name)},</p>
