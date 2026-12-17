@@ -123,6 +123,25 @@ function standReply(r) {
   return { html, text };
 }
 
+/* Highlighted "text to confirm by 4 PM" block (today notice) */
+function confirmBlock(r) {
+  const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
+  const link = smsLink(`CONFIRMING my tree pickup today.\nName: ${r.first_name} ${r.last_name}\nETA (arrival time): \nStand needed? (1 = no stand, 2 = stand $10, 3 = stand + water bowl $15): \nConf #: ${r.confirmation}`);
+  const html = `<tr><td align="center" style="text-align:center;padding:8px 24px;">
+  <div style="background:#fff200;border:3px solid ${RED};border-radius:12px;padding:16px;font-size:17px;line-height:1.5;text-align:center;color:#222;">
+    <div style="font-weight:bold;color:${RED};font-size:21px;letter-spacing:0.5px;">⚠️ PLEASE TEXT TO CONFIRM YOUR PICKUP ⚠️</div>
+    <div style="margin:8px 0;"><b>Text <a href="sms:${REPLY_SMS}" style="color:${RED};">${esc(REPLY_PHONE)}</a></b> with your:</div>
+    <div style="margin:4px 0 10px;font-weight:bold;">✅ Name &nbsp;•&nbsp; ✅ ETA (arrival time) &nbsp;•&nbsp; ✅ If a stand is needed</div>
+    <div style="margin:8px 0 12px;background:#fff;border-radius:8px;padding:10px 12px;font-weight:bold;color:${RED};">If we do not receive a response by 4:00 PM today, your reservation will be canceled and your tree will be donated to another family.</div>
+    <a href="${link}" style="display:inline-block;background:${RED};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;font-size:16px;">📱 Text to confirm now</a>
+  </div></td></tr>`;
+  const text = ['*** PLEASE TEXT TO CONFIRM YOUR PICKUP ***',
+    `Text ${REPLY_PHONE} with your NAME, ETA (arrival time), and IF A STAND IS NEEDED.`,
+    'If we do not receive a response by 4:00 PM today, your reservation will be canceled and your tree will be donated to another family.',
+    `Example: "${r.first_name} ${r.last_name} - arriving around 2 PM - 2 (stand) - ${r.confirmation}"`];
+  return { html, text };
+}
+
 /* "Can't make pickup? Switch to delivery" block (scheduled-pickup notices) */
 function deliveryOption(r) {
   const who = `${r.first_name} ${r.last_name} (${r.confirmation})`;
@@ -179,15 +198,15 @@ ${releaseBlock(r)}
 }
 
 /* Scheduled-pickup notices sent from the admin page to the people you select:
-   kind 'today'    -> "available for pickup today after 1:30 PM"
+   kind 'today'    -> "available for pickup today after 12:00 PM" + text-to-confirm by 4 PM
    kind 'tomorrow' -> "due to high demand, available tomorrow starting at 12:00 PM (noon)" */
 const SPONSOR = 'Trees sponsored by My TRIBE Rise';
 const laDate = (days = 0, now = new Date()) => new Date(now.getTime() + days * 86400000)
   .toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', month: 'long', day: 'numeric' });
 const PICKUP_NOTICE = {
-  today: { days: 0, time: '1:30 PM', when: 'today', after: 'after 1:30 PM',
+  today: { days: 0, time: '12:00 PM', when: 'today', after: 'after 12:00 PM (noon)', confirm: true,
     headline: 'YOUR CHRISTMAS TREE IS READY FOR PICKUP TODAY!',
-    intro: d => `Great news — your Christmas tree will be available for pickup today, ${d}, after 1:30 PM.` },
+    intro: d => `Great news — your Christmas tree will be available for pickup today, ${d}, after 12:00 PM (noon).` },
   now: { days: 0, time: 'now', when: 'now', after: `available now until ${EVENT.pickupHours.split('–').pop().trim()}`,
     headline: 'YOUR CHRISTMAS TREE IS READY FOR PICKUP NOW!',
     intro: d => `Great news — your Christmas tree is ready and available to be picked up now (${d}). Please stop by before pickup hours end today at ${EVENT.pickupHours.split('–').pop().trim()}.` },
@@ -200,9 +219,10 @@ function pickupNotice(r, kind, now = new Date()) {
   if (!k) throw new Error('Unknown pickup notice: ' + kind);
   const day = laDate(k.days, now);
   const reply = standReply(r), deliv = deliveryOption(r);
+  const conf = k.confirm ? confirmBlock(r) : { html: '', text: [] };
   const subject = kind === 'now' ? `🎄 Your Christmas tree is ready — pick it up now! — ${r.confirmation}`
     : kind === 'today'
-    ? `🎄 Your Christmas tree is ready for pickup today after 1:30 PM — ${r.confirmation}`
+    ? `🎄 Your Christmas tree is ready for pickup today after 12:00 PM — please text to confirm — ${r.confirmation}`
     : `🎄 Pickup update: your Christmas tree will be ready tomorrow at 12:00 PM — ${r.confirmation}`;
   const html = shell(`
 <tr><td align="center" style="text-align:center;padding:22px 24px 6px;" align="center">
@@ -218,6 +238,7 @@ function pickupNotice(r, kind, now = new Date()) {
     <div style="font-size:16px;margin:4px 0 14px;">${esc(EVENT.pickupAddressLine1)}<br>${esc(EVENT.pickupAddressLine2)}</div>
     <a href="${EVENT.directionsUrl}" style="display:inline-block;background:${GREEN};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:30px;">Get Directions</a>
   </div></td></tr>
+${conf.html}
 ${reply.html}
 ${deliv.html}
 <tr><td align="center" style="text-align:center;padding:8px 24px;">
@@ -236,7 +257,7 @@ ${releaseBlock(r)}
 </td></tr>`, { preheader: `${SPONSOR} — pickup ${k.when} (${day}) ${k.after} at ${EVENT.pickupAddress}` });
   const text = [SPONSOR.toUpperCase(), '', k.headline, '', `Hi ${r.first_name},`, '', k.intro(day), '',
     `PICKUP TIME: ${day} — ${k.after}`, `PICKUP LOCATION: ${EVENT.pickupAddress}`, `Directions: ${EVENT.directionsUrl}`, '',
-    ...reply.text, '', ...deliv.text, '',
+    ...(conf.text.length ? [...conf.text, ''] : []), ...reply.text, '', ...deliv.text, '',
     `Confirmation #: ${r.confirmation} (please show it when you arrive)`, '',
     ...releaseText(), '', `Questions? Call or text ${REPLY_PHONE}.`, 'My TRIBE Rise • Wayne’s Fashion • Print Queen 3D'].join('\n');
   return { subject, html, text };
