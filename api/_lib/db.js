@@ -67,6 +67,7 @@ ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS update_sent_at TIMESTAMP
 ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS ready_sent_at TIMESTAMPTZ;
 ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS pickup_today_sent_at TIMESTAMPTZ;
 ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS pickup_now_sent_at TIMESTAMPTZ;
+ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS pickup_urgent_sent_at TIMESTAMPTZ;
 ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS pickup_tomorrow_sent_at TIMESTAMPTZ;
 ALTER TABLE dena_settings ADD COLUMN IF NOT EXISTS driver_token TEXT;
 ALTER TABLE dena_registrations ADD COLUMN IF NOT EXISTS needs_stand BOOLEAN NOT NULL DEFAULT FALSE;

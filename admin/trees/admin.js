@@ -118,7 +118,7 @@
     selBar();
     $('rows').innerHTML = list.length ? list.map(r => `<tr data-id="${r.id}" class="${r.reservation_status === 'canceled' ? 'cx' : ''}${selected.has(r.id) ? ' sel' : ''}" tabindex="0">
       <td class="selc" onclick="event.stopPropagation()">${canReady(r) ? `<input type="checkbox" data-sel="${r.id}" ${selected.has(r.id) ? 'checked' : ''} aria-label="Select ${esc(r.first_name + ' ' + r.last_name)}">` : ''}</td>
-      <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b>${r.no_email ? '<br><span class="nomail">📵 Never email</span>' : r.email_status === 'failed' ? `<br><span class="efail" title="${esc(r.email_error || '')}">⚠ Email failed to ${esc(r.email)}</span>` : ''}${r.pickup_now_sent_at ? `<br><span class="rdy">✉ Pickup-now email sent ${esc(fmtDate(r.pickup_now_sent_at))}</span>` : ''}${r.pickup_today_sent_at ? `<br><span class="rdy">✉ Today pickup email sent ${esc(fmtDate(r.pickup_today_sent_at))}</span>` : ''}${r.pickup_tomorrow_sent_at ? `<br><span class="rdy">✉ Tomorrow 12 PM email sent ${esc(fmtDate(r.pickup_tomorrow_sent_at))}</span>` : ''}${r.ready_sent_at ? `<br><span class="rdy" title="Ready-for-pickup email sent ${esc(fmtDate(r.ready_sent_at))}">✉ Ready email sent ${esc(fmtDate(r.ready_sent_at))}</span>` : ''}</td>
+      <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b>${r.no_email ? '<br><span class="nomail">📵 Never email</span>' : r.email_status === 'failed' ? `<br><span class="efail" title="${esc(r.email_error || '')}">⚠ Email failed to ${esc(r.email)}</span>` : ''}${r.pickup_urgent_sent_at ? `<br><span class="rdy">🚨 Urgent 3 PM email sent ${esc(fmtDate(r.pickup_urgent_sent_at))}</span>` : ''}${r.pickup_now_sent_at ? `<br><span class="rdy">✉ Pickup-now email sent ${esc(fmtDate(r.pickup_now_sent_at))}</span>` : ''}${r.pickup_today_sent_at ? `<br><span class="rdy">✉ Today pickup email sent ${esc(fmtDate(r.pickup_today_sent_at))}</span>` : ''}${r.pickup_tomorrow_sent_at ? `<br><span class="rdy">✉ Tomorrow 12 PM email sent ${esc(fmtDate(r.pickup_tomorrow_sent_at))}</span>` : ''}${r.ready_sent_at ? `<br><span class="rdy" title="Ready-for-pickup email sent ${esc(fmtDate(r.ready_sent_at))}">✉ Ready email sent ${esc(fmtDate(r.ready_sent_at))}</span>` : ''}</td>
       <td class="nw">${pickedCell(r)}</td>
       <td class="nw"><b>${r.id}</b><br><span class="muted">${esc(r.confirmation)}</span></td>
       <td class="nw">${esc(fmtDate(r.created_at))}</td>
@@ -164,7 +164,8 @@
     $('selCount').textContent = n ? `${n} selected` : 'Tick the box next to names to select them';
     const np = [...selected].filter(id => (data.registrations.find(r => r.id === id) || {}).method === 'pickup').length;
     $('readyBtn').disabled = !np;
-    $('todayBtn').disabled = !np; $('tomorrowBtn').disabled = !np; $('nowBtn').disabled = !np;
+    $('todayBtn').disabled = !np; $('tomorrowBtn').disabled = !np; $('nowBtn').disabled = !np; $('urgentBtn').disabled = !np;
+    $('urgentBtn').textContent = np ? `🚨 Email ${np} selected: URGENT — confirm by 3 PM` : '🚨 Email selected: URGENT — confirm by 3 PM';
     $('nowBtn').textContent = np ? `✅ Email ${np} selected: tree ready for pickup NOW` : '✅ Email selected: tree ready for pickup NOW';
     $('todayBtn').textContent = np ? `🕐 Email ${np} selected: pickup TODAY after 12:00 PM (confirm by 4 PM)` : '🕐 Email selected: pickup TODAY after 12:00 PM (confirm by 4 PM)';
     $('tomorrowBtn').textContent = np ? `📅 Email ${np} selected: pickup TOMORROW at 12 PM (high demand)` : '📅 Email selected: pickup TOMORROW at 12 PM (high demand)';
@@ -223,6 +224,7 @@
     } catch (er) { toast(er.message, true); }
     await load().catch(() => {});
   }
+  $('urgentBtn').onclick = () => sendPickup('urgent', 'urgentBtn', '“URGENT: confirm your pickup by 3 PM today or the tree goes to a family in need”', 'pickup_urgent_sent_at');
   $('nowBtn').onclick = () => sendPickup('now', 'nowBtn', '“Your tree is ready for pickup now”', 'pickup_now_sent_at');
   $('todayBtn').onclick = () => sendPickup('today', 'todayBtn', '“Pickup today after 12:00 PM — text to confirm by 4 PM”', 'pickup_today_sent_at');
   $('tomorrowBtn').onclick = () => sendPickup('tomorrow', 'tomorrowBtn', '“Pickup tomorrow at 12:00 PM (high demand)”', 'pickup_tomorrow_sent_at');
