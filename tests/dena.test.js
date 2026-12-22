@@ -381,7 +381,7 @@ test('delivery driver link: read-only data, CSV, mark delivered; bad/old links r
   assert.ok(del && del.address && del.phone && del.name);
   assert.ok(d.registrations.every(r => r.method === 'delivery'), 'contact details only for delivery orders');
   assert.equal(d.customers.length, d.stats.confirmed);
-  assert.ok(d.customers.filter(c => !c.deliveryId).every(c => Object.keys(c).join() === 'name,zip,status,statusLabel' && c.statusLabel) && d.customers.some(c => c.deliveryId === del.id), 'pickups: name, ZIP and status only');
+  assert.ok(d.customers.filter(c => !c.deliveryId).every(c => Object.keys(c).join() === 'name,zip,confirmation,status,statusLabel' && c.statusLabel) && d.customers.some(c => c.deliveryId === del.id), 'pickups: name, ZIP, confirmation and status only');
   const before = sent.length;
   const m = await post('/api/trees/driver', { k: tok, action: 'delivered', id: del.id });
   assert.equal(m.status, 200); assert.equal(m.body.status, 'delivered');
@@ -390,9 +390,9 @@ test('delivery driver link: read-only data, CSV, mark delivered; bad/old links r
   assert.equal((await post('/api/trees/driver', { k: tok, action: 'delivered', id: pick.id })).status, 422, 'cannot touch pickups');
   assert.equal((await post('/api/trees/driver', { k: tok, action: 'cancel', id: del.id })).status, 400, 'no other actions');
   const csv = await (await fetch(BASE + '/api/trees/driver?k=' + tok + '&csv=1')).text();
-  assert.match(csv.split('\r\n')[0], /^Full Name,ZIP,Status,Delivery,Phone,Delivery Address,/);
+  assert.match(csv.split('\r\n')[0], /^Full Name,ZIP,Confirmation #,Status,Delivery,Phone,Delivery Address,/);
   const lines = csv.trim().split('\r\n').slice(1);
-  assert.ok(lines.filter(l => !l.includes(',Delivery,')).every(l => /^[^,]+,\d{5},(Awaiting Pickup|Picked Up),{6}$/.test(l)), 'pickups: name, ZIP and status only');
+  assert.ok(lines.filter(l => !l.includes(',Delivery,')).every(l => /^[^,]+,\d{5},DENA-\w{6},(Awaiting Pickup|Picked Up),{5}$/.test(l)), 'pickups: name, ZIP, confirmation and status only');
   assert.ok(lines.some(l => l.includes(del.phone) && l.includes(del.confirmation) && l.includes(del.address)), 'deliveries: full info');
   assert.ok(!/@/.test(csv), 'no emails in driver spreadsheet');
   const pv = await (await fetch(BASE + '/api/trees/driver?k=' + tok + '&preview=ready')).text();

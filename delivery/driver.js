@@ -55,9 +55,9 @@
     const q = $('q').value.trim().toLowerCase();
     const info = c => c.deliveryId ? data.registrations.find(r => r.id === c.deliveryId) : null;
     let list = data.customers;
-    if (q) list = list.filter(c => { const d = info(c) || {}; const h = [c.name, c.zip, d.phone, d.address, d.confirmation].join(' ').toLowerCase(); return q.split(/\s+/).every(w => h.includes(w)); });
+    if (q) list = list.filter(c => { const d = info(c) || {}; const h = [c.name, c.zip, c.confirmation, d.phone, d.address].join(' ').toLowerCase(); return q.split(/\s+/).every(w => h.includes(w)); });
     $('customers').innerHTML = list.length ? list.map(c => { const d = info(c);
-      return `<div class="cl"><div><b>${esc(c.name)}</b>${d ? `<br>📍 ${esc(d.address)}<br><a href="${esc(tel(d.phone))}">${esc(d.phone)}</a> <span class="muted">· ${esc(d.confirmation)}</span>${d.needsStand ? `<br><span class="stand">🎄 ${d.standBowl ? 'Stand + water bowl — collect $15' : 'Tree stand — collect $10'}</span>` : ''}` : ''}</div>
+      return `<div class="cl"><div><b>${esc(c.name)}</b><br><span class="muted">${esc(c.confirmation)}</span>${d ? `<br>📍 ${esc(d.address)}<br><a href="${esc(tel(d.phone))}">${esc(d.phone)}</a>${d.needsStand ? `<br><span class="stand">🎄 ${d.standBowl ? 'Stand + water bowl — collect $15' : 'Tree stand — collect $10'}</span>` : ''}` : ''}</div>
       <div style="text-align:right"><span class="muted">ZIP ${esc(c.zip)}</span><br><span class="pill ${c.status === 'delivered' || c.status === 'picked_up' ? 'p-done' : d ? 'p-req' : 'p-pick'}">${d ? '🚚' : '🎄'} ${esc(c.statusLabel)}</span></div></div>`; }).join('')
       : `<p class="muted">${q ? 'No one matches.' : 'No registrations yet.'}</p>`;
   }

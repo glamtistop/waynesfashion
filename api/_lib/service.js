@@ -625,8 +625,8 @@ async function driverData() {
       completedPickups: act.filter(r => r.fulfillment_status === 'picked_up').length,
       deliveryRequests: act.filter(r => r.method === 'delivery').length,
       completedDeliveries: act.filter(r => r.fulfillment_status === 'delivered').length },
-    // Pickups: name, ZIP and status only. Full details are sent only for delivery orders (matched by deliveryId).
-    customers: act.map(r => ({ name: `${r.first_name} ${r.last_name}`, zip: r.zip, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], ...(r.method === 'delivery' ? { deliveryId: r.id } : {}) })),
+    // Pickups: name, ZIP, confirmation # and status only. Full details are sent only for delivery orders (matched by deliveryId).
+    customers: act.map(r => ({ name: `${r.first_name} ${r.last_name}`, zip: r.zip, confirmation: r.confirmation, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], ...(r.method === 'delivery' ? { deliveryId: r.id } : {}) })),
     registrations: act.filter(r => r.method === 'delivery').map(r => ({ id: r.id, confirmation: r.confirmation, name: `${r.first_name} ${r.last_name}`, phone: r.phone, zip: r.zip, method: r.method,
       address: mail.fullAddress(r), mapsLink: mail.mapsLink(r),
       distance: r.distance_miles, needsStand: !!r.needs_stand, standBowl: !!r.stand_bowl, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], scheduledFor: r.delivery_scheduled_for,
@@ -641,12 +641,12 @@ async function driverDelivered(id, undo) {
   return adminSetFulfillment(id, undo ? (r.delivery_scheduled_for ? 'delivery_scheduled' : 'delivery_requested') : 'delivered', 'Delivery driver');
 }
 async function driverCsv() {
-  // Pickups: name, ZIP and status only. Deliveries: everything the driver needs.
+  // Pickups: name, ZIP, confirmation # and status only. Deliveries: everything the driver needs.
   const R = (await query(`SELECT * FROM dena_registrations WHERE reservation_status = 'active' ORDER BY id`)).rows;
   const rows = R.map(r => { const name = `${r.first_name} ${r.last_name}`;
-    return r.method !== 'delivery' ? [name, r.zip, FULFILL_LABEL[r.fulfillment_status], '', '', '', '', '', '']
-      : [name, r.zip, FULFILL_LABEL[r.fulfillment_status], 'Delivery', r.phone, mail.fullAddress(r), r.confirmation, r.needs_stand ? (r.stand_bowl ? 'Stand + water bowl - collect $15' : 'Stand - collect $10') : 'No', r.delivery_scheduled_for]; });
-  return [['Full Name', 'ZIP', 'Status', 'Delivery', 'Phone', 'Delivery Address', 'Confirmation #', 'Tree Stand', 'Scheduled For'], ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+    return r.method !== 'delivery' ? [name, r.zip, r.confirmation, FULFILL_LABEL[r.fulfillment_status], '', '', '', '', '']
+      : [name, r.zip, r.confirmation, FULFILL_LABEL[r.fulfillment_status], 'Delivery', r.phone, mail.fullAddress(r), r.needs_stand ? (r.stand_bowl ? 'Stand + water bowl - collect $15' : 'Stand - collect $10') : 'No', r.delivery_scheduled_for]; });
+  return [['Full Name', 'ZIP', 'Confirmation #', 'Status', 'Delivery', 'Phone', 'Delivery Address', 'Tree Stand', 'Scheduled For'], ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
 /* ---------------- CSV exports ---------------- */

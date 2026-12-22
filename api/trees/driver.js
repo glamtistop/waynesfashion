@@ -1,6 +1,6 @@
 /* /api/trees/driver — the delivery driver's private page (link from the admin dashboard).
-   GET  ?k=TOKEN                 -> stats + delivery orders + name, ZIP, status of pickups (read-only)
-   GET  ?k=TOKEN&csv=1           -> spreadsheet: name, ZIP, status for pickups, full details for deliveries
+   GET  ?k=TOKEN                 -> stats + delivery orders + name, ZIP, confirmation #, status of pickups (read-only)
+   GET  ?k=TOKEN&csv=1           -> spreadsheet: name, ZIP, confirmation #, status for pickups, full details for deliveries
    GET  ?k=TOKEN&preview=update|ready -> sample of the email customers receive
    POST {k, action:'delivered', id, undo?} -> mark a delivery as delivered (emails the admins) */
 const { json, readBody, isJson, rateLimit, clientIp, ipHash } = require('../_lib/http');
