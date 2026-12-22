@@ -625,8 +625,10 @@ async function driverData() {
       completedPickups: act.filter(r => r.fulfillment_status === 'picked_up').length,
       deliveryRequests: act.filter(r => r.method === 'delivery').length,
       completedDeliveries: act.filter(r => r.fulfillment_status === 'delivered').length },
-    registrations: act.map(r => ({ id: r.id, confirmation: r.confirmation, name: `${r.first_name} ${r.last_name}`, phone: r.phone, zip: r.zip, method: r.method,
-      address: r.method === 'delivery' ? mail.fullAddress(r) : '', mapsLink: r.method === 'delivery' ? mail.mapsLink(r) : '',
+    // Pickups: name, ZIP and status only. Full details are sent only for delivery orders (matched by deliveryId).
+    customers: act.map(r => ({ name: `${r.first_name} ${r.last_name}`, zip: r.zip, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], ...(r.method === 'delivery' ? { deliveryId: r.id } : {}) })),
+    registrations: act.filter(r => r.method === 'delivery').map(r => ({ id: r.id, confirmation: r.confirmation, name: `${r.first_name} ${r.last_name}`, phone: r.phone, zip: r.zip, method: r.method,
+      address: mail.fullAddress(r), mapsLink: mail.mapsLink(r),
       distance: r.distance_miles, needsStand: !!r.needs_stand, standBowl: !!r.stand_bowl, status: r.fulfillment_status, statusLabel: FULFILL_LABEL[r.fulfillment_status], scheduledFor: r.delivery_scheduled_for,
       fulfilledAt: r.fulfilled_at })),
     messages: { everyone: mail.PICKUP_CONTACT }
@@ -639,8 +641,12 @@ async function driverDelivered(id, undo) {
   return adminSetFulfillment(id, undo ? (r.delivery_scheduled_for ? 'delivery_scheduled' : 'delivery_requested') : 'delivered', 'Delivery driver');
 }
 async function driverCsv() {
-  const R = (await query(`SELECT first_name, last_name, phone, zip FROM dena_registrations WHERE reservation_status = 'active' ORDER BY id`)).rows;
-  return [['Full Name', 'Phone', 'ZIP'], ...R.map(r => [`${r.first_name} ${r.last_name}`, r.phone, r.zip])].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  // Pickups: name, ZIP and status only. Deliveries: everything the driver needs.
+  const R = (await query(`SELECT * FROM dena_registrations WHERE reservation_status = 'active' ORDER BY id`)).rows;
+  const rows = R.map(r => { const name = `${r.first_name} ${r.last_name}`;
+    return r.method !== 'delivery' ? [name, r.zip, FULFILL_LABEL[r.fulfillment_status], '', '', '', '', '', '']
+      : [name, r.zip, FULFILL_LABEL[r.fulfillment_status], 'Delivery', r.phone, mail.fullAddress(r), r.confirmation, r.needs_stand ? (r.stand_bowl ? 'Stand + water bowl - collect $15' : 'Stand - collect $10') : 'No', r.delivery_scheduled_for]; });
+  return [['Full Name', 'ZIP', 'Status', 'Delivery', 'Phone', 'Delivery Address', 'Confirmation #', 'Tree Stand', 'Scheduled For'], ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
 /* ---------------- CSV exports ---------------- */

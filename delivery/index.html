@@ -16,7 +16,6 @@ body{margin:0;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Ari
 a{color:var(--green)}
 .top{background:linear-gradient(135deg,#6d0709,var(--red) 55%,var(--green));color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--gold);position:sticky;top:0;z-index:5}
 .top h1{margin:0;font-size:1.1rem}
-.top .upd{font-size:.8rem;opacity:.9}
 .wrap{max-width:900px;margin:0 auto;padding:12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #bbb;background:#fff;color:#1d1d1d;border-radius:10px;padding:9px 14px;min-height:44px;cursor:pointer;text-decoration:none;font-weight:700;font-size:.95rem}
 .btn.p{background:var(--green);border-color:var(--green);color:#fff}
@@ -54,7 +53,7 @@ input[type=search]{width:100%;font:inherit;font-size:1.05rem;min-height:46px;bor
 </head>
 <body>
 <header class="top">
-  <div><h1>🚚 Christmas in DENA — Deliveries</h1><div class="upd" id="upd">Loading…</div></div>
+  <div><h1>🚚 Christmas in DENA — Deliveries</h1></div>
   <button class="btn" id="refresh" type="button">↻ Refresh</button>
 </header>
 <main class="wrap">
@@ -70,14 +69,14 @@ input[type=search]{width:100%;font:inherit;font-size:1.05rem;min-height:46px;bor
 
     <div class="card">
       <h2>🔍 Find a customer</h2>
-      <input type="search" id="q" placeholder="Type a name, phone or ZIP…" autocomplete="off" aria-label="Find a customer">
+      <input type="search" id="q" placeholder="Type a name or ZIP…" autocomplete="off" aria-label="Find a customer">
       <div id="customers"></div>
     </div>
 
     <div class="card">
       <h2>📄 Records &amp; sharing</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a class="btn p" id="csv">⬇ Download registrations (name, phone, ZIP)</a>
+        <a class="btn p" id="csv">⬇ Download registrations</a>
         <button class="btn" id="share" type="button">📤 Share registration link</button>
         <a class="btn" href="/images/dena/christmas-in-dena-flyer.pdf" download>Flyer (PDF)</a>
         <a class="btn" href="/images/dena/qr/waynesfashion-trees-qr.png" download>QR code (PNG)</a>

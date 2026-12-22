@@ -18,11 +18,10 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return bad(j.error || 'Could not load the delivery list.');
       data = j; $('bad').hidden = true; $('app').hidden = false; render();
-      $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
       if (manual) toast('✅ List updated');
     } catch { toast('No connection — try Refresh again.', true); }
   }
-  function bad(t) { $('app').hidden = true; $('bad').hidden = false; $('bad').textContent = t; $('upd').textContent = ''; }
+  function bad(t) { $('app').hidden = true; $('bad').hidden = false; $('bad').textContent = t; }
 
   function render() {
     const s = data.stats;
@@ -53,11 +52,13 @@
   }
 
   function renderCustomers() {
-    const q = $('q').value.trim().toLowerCase(), qd = q.replace(/\D/g, '');
-    let list = data.registrations;
-    if (q) list = list.filter(r => { const h = [r.name, r.phone, r.zip, r.confirmation, r.address].join(' ').toLowerCase(); return q.split(/\s+/).every(w => h.includes(w)) || (qd.length >= 3 && String(r.phone).replace(/\D/g, '').includes(qd)); });
-    $('customers').innerHTML = list.length ? list.map(r => `<div class="cl"><div><b>${esc(r.name)}</b><br><span class="muted">${esc(r.confirmation)} · ZIP ${esc(r.zip)}</span></div>
-      <div style="text-align:right"><a href="${esc(tel(r.phone))}">${esc(r.phone)}</a><br><span class="pill ${r.method === 'delivery' ? (r.status === 'delivered' ? 'p-done' : 'p-req') : (r.status === 'picked_up' ? 'p-done' : 'p-pick')}">${r.method === 'delivery' ? '🚚' : '🎄'} ${esc(r.statusLabel)}</span></div></div>`).join('')
+    const q = $('q').value.trim().toLowerCase();
+    const info = c => c.deliveryId ? data.registrations.find(r => r.id === c.deliveryId) : null;
+    let list = data.customers;
+    if (q) list = list.filter(c => { const d = info(c) || {}; const h = [c.name, c.zip, d.phone, d.address, d.confirmation].join(' ').toLowerCase(); return q.split(/\s+/).every(w => h.includes(w)); });
+    $('customers').innerHTML = list.length ? list.map(c => { const d = info(c);
+      return `<div class="cl"><div><b>${esc(c.name)}</b>${d ? `<br>📍 ${esc(d.address)}<br><a href="${esc(tel(d.phone))}">${esc(d.phone)}</a> <span class="muted">· ${esc(d.confirmation)}</span>${d.needsStand ? `<br><span class="stand">🎄 ${d.standBowl ? 'Stand + water bowl — collect $15' : 'Tree stand — collect $10'}</span>` : ''}` : ''}</div>
+      <div style="text-align:right"><span class="muted">ZIP ${esc(c.zip)}</span><br><span class="pill ${c.status === 'delivered' || c.status === 'picked_up' ? 'p-done' : d ? 'p-req' : 'p-pick'}">${d ? '🚚' : '🎄'} ${esc(c.statusLabel)}</span></div></div>`; }).join('')
       : `<p class="muted">${q ? 'No one matches.' : 'No registrations yet.'}</p>`;
   }
 
