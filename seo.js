@@ -10,7 +10,7 @@
     'in-store': { badge: 'Available In-Store', icon: '🏪', cta: 'Inquire About Availability', type: 'availability' },
     quote: { badge: 'Custom Order • Request a Quote', icon: '✂️', cta: 'Request a Quote', type: 'quote' },
     online: { badge: 'Available for Online Purchase', icon: '🛒', cta: 'Request a Quote', type: 'quote' },
-    seasonal: { badge: 'Seasonal • Order Online in December', icon: '🎄', cta: 'Ask About Seasonal Items', type: 'availability' }
+    seasonal: { badge: 'Seasonal • Ask What\'s Available', icon: '🎁', cta: 'Ask About Seasonal Items', type: 'availability' }
   };
   const modeOf = c => MODES[c && c.mode] || (c && (c.quote || c.id === 'screen-printing') ? MODES.quote : MODES['in-store']);
   const askLine = D => (D.inquiry && D.inquiry.askLine) || "Don't see it? Ask Wayne — he'll do his best to get it for you.";
@@ -19,16 +19,16 @@
   const shopCats = D => D.categories.filter(c => !/christmas-trees/.test(c.id));
 
   function pages(D) {
-    const s = D.site, cats = shopCats(D);
+    const s = D.site, cats = shopCats(D), tr = D.trees.enabled; // tree lot in season?
     const list = [
       { path: '/', h1: s.name + ' — ' + s.slogan, kind: 'home',
-        title: "Wayne's Fashion | Altadena Clothing, Screen Printing, Hats & Christmas Trees",
-        desc: "Wayne's Fashion, 2308 N Lincoln Ave, Altadena — Levi's, Pro Club, sweat suits, 2-piece outfits, graphic tees, dresses, purses, perfume & cologne, hats, Bluetooth speakers, music USB drives, screen printing, UV & 3D printing and Christmas trees. Since 1978." },
+        title: "Wayne's Fashion | Altadena Clothing, Screen Printing, Hats & " + (tr ? 'Christmas Trees' : 'Custom Prints'),
+        desc: "Wayne's Fashion, 2308 N Lincoln Ave, Altadena — Levi's, Pro Club, sweat suits, 2-piece outfits, graphic tees, dresses, purses, perfume & cologne, hats, Bluetooth speakers, music USB drives, screen printing, UV & 3D printing and " + (tr ? 'Christmas trees' : 'seasonal items') + '. Since 1978.' },
       { path: '/shop/', h1: 'Everything We Offer', kind: 'shop',
         title: "Shop All Departments | Clothing, Custom Printing & More in Altadena | Wayne's Fashion",
-        desc: "Every department at Wayne's Fashion in Altadena: clothing, sportswear, hats, socks, accessories, music and speakers, screen printing, UV and 3D printing, and seasonal Christmas trees. Inquire or request a quote." }
+        desc: "Every department at Wayne's Fashion in Altadena: clothing, sportswear, hats, socks, accessories, music and speakers, screen printing, UV and 3D printing, and seasonal " + (tr ? 'Christmas trees' : 'items') + '. Inquire or request a quote.' }
     ];
-    if (D.trees.enabled) list.push(
+    if (tr) list.push(
       { path: '/christmas-trees/', h1: 'Christmas Tree Lot', kind: 'trees',
         title: "Christmas Trees in Altadena & Pasadena | Pickup & Local Delivery | Wayne's Fashion",
         desc: "Fresh-cut Christmas trees at Wayne's Fashion, 2308 N Lincoln Ave, Altadena: " + D.trees.types.map(t => t.name).join(', ') + ". Flocking, stands and water bowls. Order online for pickup or local delivery." },
@@ -49,7 +49,7 @@
         title: "Contact Wayne's Fashion | 2308 N Lincoln Ave, Altadena | " + s.phone,
         desc: `Visit or call Wayne's Fashion at ${s.address}. Phone ${s.phone}. Store hours, directions and a message form.` },
       { path: '/privacy-policy/', h1: 'Privacy Policy', title: "Privacy Policy | Wayne's Fashion", desc: "How Wayne's Fashion collects, uses and protects your information." },
-      { path: '/refund-policy/', h1: 'Refund Policy', title: "Refund & Return Policy | Wayne's Fashion", desc: "Returns, exchanges and refunds for clothing, custom printed items and Christmas trees at Wayne's Fashion." },
+      { path: '/refund-policy/', h1: 'Refund Policy', title: "Refund & Return Policy | Wayne's Fashion", desc: "Returns, exchanges and refunds for clothing and custom printed items at Wayne's Fashion." },
       { path: '/cart/', h1: 'Your Cart', title: "Your Cart | Wayne's Fashion", desc: '', noindex: true },
       { path: '/checkout/', h1: 'Checkout', title: "Checkout | Wayne's Fashion", desc: '', noindex: true },
       { path: '/order/', h1: 'Order Received', title: "Order Received | Wayne's Fashion", desc: '', noindex: true },
@@ -137,7 +137,7 @@
     const groups = [
       ['In the Store', 'Clothing, essentials and gear at 2308 N Lincoln Ave. Inquire about availability, sizes and colors.', cats.filter(c => (c.mode || 'in-store') === 'in-store')],
       ['Custom Orders', 'Made to order for you, your team, business or event. Send your design for a free quote.', cats.filter(c => c.mode === 'quote')],
-      ['Order Online', 'Ready-made custom prints with prices, plus Christmas trees and seasonal items.', cats.filter(c => c.mode === 'online' || c.mode === 'seasonal')]
+      ['Order Online', 'Ready-made custom prints with prices, plus ' + (D.trees.enabled ? 'Christmas trees and ' : '') + 'seasonal items.', cats.filter(c => c.mode === 'online' || c.mode === 'seasonal')]
     ];
     return `<div class="shop-head"><p class="xm-kicker">Shop ${esc(D.site.name)}</p><h1>${esc(I.shopTitle || 'Everything We Offer')}</h1>
     <p>${esc(I.shopIntro || '')}</p>${D.site.heroText ? `<p class="note">${esc(D.site.heroText)}</p>` : ''}<a class="btn" href="/request-an-item/?type=special-order">Request an Item</a></div>
@@ -150,7 +150,7 @@
   function staticHTML(D, page) {
     if (page.kind === 'category') return categoryHTML(D.categories.find(c => c.id === page.cat), D);
     if (page.kind === 'shop') return shopHTML(D);
-    if (page.kind === 'home') return `<h1>${esc(page.h1)}</h1><p>${esc(D.site.slogan)} — ${esc(D.site.tagline)}</p><p><a href="/christmas-trees/">Order a Christmas Tree</a> · <a href="/shop/">Shop All Departments</a></p>`;
+    if (page.kind === 'home') return `<h1>${esc(page.h1)}</h1><p>${esc(D.site.slogan)} — ${esc(D.site.tagline)}</p><p>${D.trees.enabled ? '<a href="/christmas-trees/">Order a Christmas Tree</a> · ' : ''}<a href="/shop/">Shop All Departments</a></p>`;
     if (page.kind === 'trees') return `<h1>${esc(page.h1)}</h1><p>${esc(page.desc)}</p><p>${esc(D.trees.intro || '')}</p>` +
       (D.trees.types || []).map(t => `<h2>${esc(t.name)}</h2><p>${esc(t.description)}</p>`).join('');
     return `<h1>${esc(page.h1)}</h1><p>${esc(page.desc)}</p>`;

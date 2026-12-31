@@ -41,6 +41,12 @@ for (const p of all) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), render(p));
 }
+/* Tree lot closed (trees.enabled = false): old tree links and bookmarks go to Seasonal Items. Turning it back on rebuilds the real pages. */
+if (!D.trees.enabled) for (const p of ['/christmas-trees/', '/christmas-trees/order/', '/christmas-trees/prices/']) {
+  const dir = path.join(__dirname, p);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), `<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Seasonal Items | Wayne's Fashion</title><meta name="robots" content="noindex,follow"><link rel="canonical" href="${DOMAIN}/seasonal/"><meta http-equiv="refresh" content="0; url=/seasonal/"></head><body><p>The tree lot is closed for the season. <a href="/seasonal/">See Seasonal Items</a>.</p></body></html>\n`);
+}
 fs.writeFileSync(path.join(__dirname, '404.html'), render({ path: '/', title: "Page not found | Wayne's Fashion", desc: '', h1: 'Page not found', noindex: true }));
 const urls = [...all.filter(p => !p.noindex).map(p => p.path), '/trees', '/swift-brew'];
 fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(p => `  <url><loc>${DOMAIN}${p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);

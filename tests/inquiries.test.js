@@ -157,3 +157,12 @@ test('every department page is pre-rendered with full content, metadata and stru
   const r = await fetch(BASE + '/mens-apparel', { redirect: 'manual' });
   assert.equal(r.status, 308); assert.equal(r.headers.get('location'), '/mens-clothing/');
 });
+
+test('tree lot closed (trees.enabled = false): trees are off the site, Seasonal stays open, old links go to Seasonal', async () => {
+  const D = require('../data.json');
+  if (D.trees.enabled) return; // in season
+  const get = async p => (await fetch(BASE + p)).text();
+  for (const p of ['/', '/shop/', '/seasonal/', '/request-an-item/', '/contact/', '/sitemap.xml']) assert.ok(!/christmas-trees|Christmas Tree/i.test(await get(p)), 'no tree links or text on ' + p);
+  assert.match(await get('/seasonal/'), /Ask About Seasonal Items/);
+  for (const p of ['/christmas-trees/', '/christmas-trees/order/', '/christmas-trees/prices/']) assert.match(await get(p), /http-equiv="refresh" content="0; url=\/seasonal\/"/);
+});

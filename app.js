@@ -28,6 +28,7 @@ async function init() {
     if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey || a.hasAttribute('download') || a.hasAttribute('data-full') || /^\/(trees|swift-brew|admin\/(trees|inquiries))(\/|$|\?|#)/i.test(a.getAttribute('href'))) return;
     e.preventDefault(); go(a.getAttribute('href'));
   });
+  if (!D.trees.enabled && cart.some(i => i.kind === 'tree')) { cart = cart.filter(i => i.kind !== 'tree'); save(LS_CART, cart); } // tree lot closed: drop trees left in old carts
   chrome(); route();
 }
 
@@ -67,6 +68,7 @@ function route() {
     'custom-uv-3d-prints': () => (window.WF_PQ ? window.WF_PQ.store(app, D) : category('custom-uv-3d-prints')), 'request-an-item': inquiry, cart: cartPage, checkout, contact,
     'privacy-policy': () => policy('Privacy Policy', D.policies.privacy), 'refund-policy': () => policy('Refund Policy', D.policies.refund),
     order: () => orderDone(new URLSearchParams(location.search).get('id')), admin };
+  if (seg === 'christmas-trees' && !D.trees.enabled) { history.replaceState(null, '', '/seasonal/'); return route(); } // tree lot closed: old tree links go to Seasonal Items
   const moved = { 'mens-apparel': 'mens-clothing', 'womens-apparel': 'womens-clothing', 'casual-clothing': 'shop', music: 'music-usb-speakers' };
   if (moved[seg]) { history.replaceState(null, '', '/' + moved[seg] + '/'); return route(); }
   if (fixed[seg]) fixed[seg](); else if (D.categories.some(c => c.id === seg)) category(seg); else notFound();
@@ -156,7 +158,6 @@ function category(id) {
 /* ---------- Christmas trees ---------- */
 function trees() {
   const T = D.trees;
-  if (!T.enabled) return home();
   const sub = location.pathname.split('/').filter(Boolean)[1] || '';
   if (sub === 'order') return treeOrder();
   if (sub === 'prices') return treePrices();
@@ -405,7 +406,7 @@ function checkout() {
     <div id="dateMsg"></div>
     <input type="hidden" name="ampm" value="">
     <p class="note" id="timeNote"></p>
-    <label for="details">Delivery / order details</label><textarea id="details" name="details" placeholder="Gate code, where to leave the tree, which room, parking notes, sizes, colors..."></textarea>
+    <label for="details">Delivery / order details</label><textarea id="details" name="details" placeholder="Gate code, where to leave your order, parking notes, sizes, colors..."></textarea>
     ${hasTree ? `<p class="note">Stand choice for each tree is listed in your order summary below.</p>` : ''}
     <h3>4. Payment method</h3>
     <div class="choices">${D.payments.map((p, i) => payReady(p) ? `<label class="choice"><input type="radio" name="pay" value="${i}" ${i === D.payments.findIndex(payReady) ? 'checked' : ''}><span><b>${esc(p.name)}</b>${p.handle ? `<span class="note">${esc(p.handle)}</span>` : ''}</span></label>` : '').join('')}</div>
@@ -648,7 +649,7 @@ function inqText(r) {
 
 function contact() {
   const s = D.site;
-  app.innerHTML = `<div class="page-head"><h1>Contact Us</h1><p>Questions about an item, a custom order or the tree lot? Visit, call, or send us a message — every message gets a reference number.</p></div>
+  app.innerHTML = `<div class="page-head"><h1>Contact Us</h1><p>Questions about an item, a custom order${D.trees.enabled ? ' or the tree lot' : ' or a seasonal item'}? Visit, call, or send us a message — every message gets a reference number.</p></div>
   <div class="row"><div class="card"><h2>Visit</h2><p>📍 ${esc(s.address)}</p><p>🕑 ${esc(s.hours)}</p>
     <p>📞 <a href="${telHref(s.phone)}">${esc(s.phone)}</a></p><p>📧 <a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>
     <p><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.address)}" target="_blank" rel="noopener">Get Directions</a></p>
