@@ -19,6 +19,8 @@ Page titles/descriptions live in `seo.js` (fixed pages) and per-section fields i
 
 ## 🎄 Christmas in DENA — free tree registration (`/trees`)
 
+> **Retired after Christmas 2026.** `/trees` redirects to `/seasonal/` (see `redirects` in `vercel.json`). The page files, admin dashboard and data are kept. To reopen: remove the `/trees` redirects, restore the `/trees` → `/trees/index.html` rewrite, and add `/trees` back to `urls` in `build.js`.
+
 | What | Where |
 |---|---|
 | Public registration page | `waynesfashion.com/trees` (`trees/index.html`, `trees/trees.js`) |

@@ -3,23 +3,38 @@
   "outputDirectory": ".",
   "redirects": [
     {
+      "source": "/trees",
+      "destination": "/seasonal/",
+      "permanent": false
+    },
+    {
+      "source": "/trees/",
+      "destination": "/seasonal/",
+      "permanent": false
+    },
+    {
+      "source": "/trees/index.html",
+      "destination": "/seasonal/",
+      "permanent": false
+    },
+    {
       "source": "/TREES",
-      "destination": "/trees",
+      "destination": "/seasonal/",
       "permanent": false
     },
     {
       "source": "/TREES/",
-      "destination": "/trees",
+      "destination": "/seasonal/",
       "permanent": false
     },
     {
       "source": "/Trees",
-      "destination": "/trees",
+      "destination": "/seasonal/",
       "permanent": false
     },
     {
       "source": "/Trees/",
-      "destination": "/trees",
+      "destination": "/seasonal/",
       "permanent": false
     },
     {
@@ -84,10 +99,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/trees",
-      "destination": "/trees/index.html"
-    },
     {
       "source": "/swift-brew",
       "destination": "/swift-brew/index.html"

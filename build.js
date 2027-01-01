@@ -12,7 +12,8 @@ const navList = all.filter(p => !p.noindex && !/\/(order|prices)\/$/.test(p.path
 const nav = navList.map(p => `<a href="${p.path}">${esc(p.kind === 'home' ? 'Home' : p.h1)}</a>`).join('') + '<a href="/swift-brew">☕ Swift Brew</a>'; // standalone page (swift-brew/index.html)
 const footer = all.filter(p => !p.noindex).map(p => `<a href="${p.path}">${esc(p.kind === 'home' ? 'Home' : p.h1)}</a>`).join('') + '<a href="/swift-brew">Swift Brew</a>';
 /* Custom UV & 3D Prints: list the real Print Queen 3D collections and products (with their real prices) in the HTML and as Product/Offer data */
-let PQ = null; try { PQ = JSON.parse(fs.readFileSync(path.join(__dirname, 'pq-catalog.json'), 'utf8')); } catch { /* optional */ }
+let PQ = null;
+function loadCatalog() { try { PQ = JSON.parse(fs.readFileSync(path.join(__dirname, 'pq-catalog.json'), 'utf8')); } catch { /* optional */ } }
 const PQ_PATH = '/custom-uv-3d-prints/';
 function pqExtra() {
   if (!PQ) return '';
@@ -33,6 +34,8 @@ const render = p => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => ({
   content: staticHTML(D, p).replace('<div id="inquire"', p.path === PQ_PATH ? pqExtra() + '<div id="inquire"' : '<div id="inquire"'),
   jsonld: JSON.stringify(ld(p)).replace(/</g, '\\u003c'), address: esc(D.site.address), phone: esc(D.site.phone), tel: D.site.phone.replace(/[^\d+]/g, '')
 }[k] ?? ''));
+function build() {
+loadCatalog();
 const seen = new Set();
 for (const p of all) {
   if (seen.has(p.path)) throw new Error('Duplicate page path ' + p.path);
@@ -48,16 +51,21 @@ if (!D.trees.enabled) for (const p of ['/christmas-trees/', '/christmas-trees/or
   fs.writeFileSync(path.join(dir, 'index.html'), `<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Seasonal Items | Wayne's Fashion</title><meta name="robots" content="noindex,follow"><link rel="canonical" href="${DOMAIN}/seasonal/"><meta http-equiv="refresh" content="0; url=/seasonal/"></head><body><p>The tree lot is closed for the season. <a href="/seasonal/">See Seasonal Items</a>.</p></body></html>\n`);
 }
 fs.writeFileSync(path.join(__dirname, '404.html'), render({ path: '/', title: "Page not found | Wayne's Fashion", desc: '', h1: 'Page not found', noindex: true }));
-const urls = [...all.filter(p => !p.noindex).map(p => p.path), '/trees', '/swift-brew'];
+const urls = [...all.filter(p => !p.noindex).map(p => p.path), '/swift-brew'];
 fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(p => `  <url><loc>${DOMAIN}${p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(__dirname, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /delivery/\nDisallow: /api/\nDisallow: /cart/\nDisallow: /checkout/\nDisallow: /order/\n\nSitemap: ${DOMAIN}/sitemap.xml\n`);
 console.log('Built', all.length, 'pages');
+}
 
-/* On Vercel, refresh the saved copy of Print Queen 3D's catalog (used if printqueen3d.com is slow). Never fails the build. */
-if (process.env.VERCEL || process.env.PQ_REFRESH) {
-  require('./api/_lib/pq').loadLive().then(data => {
+/* On Vercel, refresh the saved copy of Print Queen 3D's catalog (used if printqueen3d.com is slow) BEFORE building the pages,
+   so products removed there are not listed here. Never fails the build. */
+async function refreshCatalog() {
+  if (!process.env.VERCEL && !process.env.PQ_REFRESH) return;
+  try {
+    const data = await require('./api/_lib/pq').loadLive();
     data.source = 'snapshot';
     fs.writeFileSync(path.join(__dirname, 'pq-catalog.json'), JSON.stringify(data));
     console.log('pq-catalog.json refreshed:', data.products.length, 'products');
-  }).catch(e => console.warn('pq-catalog.json kept as is:', e.message));
+  } catch (e) { console.warn('pq-catalog.json kept as is:', e.message); }
 }
+refreshCatalog().then(build).catch(e => { console.error(e); process.exit(1); });

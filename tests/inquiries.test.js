@@ -166,3 +166,11 @@ test('tree lot closed (trees.enabled = false): trees are off the site, Seasonal 
   assert.match(await get('/seasonal/'), /Ask About Seasonal Items/);
   for (const p of ['/christmas-trees/', '/christmas-trees/order/', '/christmas-trees/prices/']) assert.match(await get(p), /http-equiv="refresh" content="0; url=\/seasonal\/"/);
 });
+
+test('Christmas in DENA page is retired: /trees (flyer QR code) goes to Seasonal Items', async () => {
+  for (const p of ['/trees', '/trees/', '/TREES', '/Trees/']) {
+    const r = await fetch(BASE + p, { redirect: 'manual' });
+    assert.equal(r.status, 307, p); assert.equal(r.headers.get('location'), '/seasonal/');
+  }
+  assert.ok(!/waynesfashion\.com\/trees</.test(await (await fetch(BASE + '/sitemap.xml')).text()));
+});

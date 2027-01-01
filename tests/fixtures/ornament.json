@@ -1,0 +1,76 @@
+{
+ "id": "personalized-christmas-sweater-ornament",
+ "name": "Personalized Christmas Sweater Ornament – Custom Name Holiday Keepsake",
+ "subtitle": "Christmas Special: 2 for $20!",
+ "description": "Make your Christmas tree extra special with a personalized Christmas sweater ornament featuring the name of your choice! Beautifully 3D printed and UV printed with intricate festive details, this custom ornament makes the perfect Christmas gift, stocking stuffer or treasured family keepsake.",
+ "long_description": "## Your Christmas tree is missing something… YOUR NAME!\n\nMake the holidays more meaningful with our Personalized Christmas Sweater Ornament, exclusively created by Print Queen 3D.\n\nDesigned to capture the warmth, joy and magic of Christmas, this festive sweater-shaped ornament features beautiful red and gold details, reindeer, snowflakes, Christmas presents, candy canes and seasonal decorations, complete with the personalized name of your choice.\n\nEach ornament is individually crafted using advanced Bambu Lab 3D printing technology and professionally UV printed using the xTool Omni O1. This combination creates beautiful dimensional details, vibrant colors and a distinctive textured finish.\n\nWhether you're decorating your own Christmas tree, creating matching ornaments for the entire family or looking for a thoughtful personalized Christmas gift, this ornament is designed to become part of your favorite holiday memories.\n\n### Why You'll Love It\n\n- Personalized with the name of your choice.\n- Unique festive Christmas sweater design.\n- Beautiful red and gold holiday details.\n- Professionally 3D printed and UV printed.\n- Detailed textured finish.\n- Individually made to order.\n- Ready to hang on your Christmas tree.\n- Perfect for children, adults, friends and family.\n- A meaningful keepsake for years to come.\n\n### Perfect For\n\n- Personalized Christmas gifts\n- Family Christmas ornaments\n- Stocking stuffers\n- Secret Santa gifts\n- Teacher Christmas gifts\n- Coworker holiday gifts\n- Grandparent gifts\n- Children's Christmas keepsakes\n- Matching family Christmas decorations\n- Holiday gift exchanges\n\nStart a new family Christmas tradition with personalized ornaments that celebrate the people you love.\n\nOrder one for yourself or take advantage of our limited-time Christmas special and get **two personalized ornaments for only $20!**\n\n**Custom-made with attention to detail by Print Queen 3D.**",
+ "price": 12.99,
+ "category": "Christmas Ornaments",
+ "images": [
+  "https://www.printqueen3d.com/assets/products/christmas/personalized-christmas-sweater-ornament.jpg"
+ ],
+ "image_alt": "Personalized red and gold Christmas sweater ornament with the name Nandi, hanging on a Christmas tree",
+ "badge": "Christmas Special",
+ "badge_color": "#b91c1c",
+ "sale_badge_enabled": true,
+ "available_colors": [],
+ "material_details": "3D printed on Bambu Lab printers and UV printed on the xTool Omni O1 for dimensional details, vibrant color and a textured finish. Red and gold. Ready to hang.",
+ "platform_options": [],
+ "add_on_options": [],
+ "bundle_options": [],
+ "customization_fields": [],
+ "quantity_pricing": [
+  {
+   "quantity": 1,
+   "total": 12.99
+  },
+  {
+   "quantity": 2,
+   "total": 20
+  },
+  {
+   "quantity": 3,
+   "total": 32.99
+  },
+  {
+   "quantity": 4,
+   "total": 38
+  },
+  {
+   "quantity": 5,
+   "total": 50.99
+  },
+  {
+   "quantity": 6,
+   "total": 58
+  }
+ ],
+ "bundle_group": "christmas-ornaments",
+ "bundle_group_label": "Christmas ornaments",
+ "personalization": {
+  "enabled": true,
+  "item_noun": "Ornament",
+  "field_label": "Enter the name you would like on your ornament.",
+  "placeholder": "Example: Nandi",
+  "max_chars": 20,
+  "instructions": "Please double-check the spelling of each name before placing your order. Your ornament will be personalized exactly as entered.",
+  "notes_enabled": true
+ },
+ "promo_banner": "CHRISTMAS SPECIAL – 2 PERSONALIZED ORNAMENTS FOR $20!",
+ "collection_ids": [
+  "christmas-collection",
+  "92870dd3-28ae-4ae1-b000-b3a069311a69"
+ ],
+ "is_custom": true,
+ "stock": 0,
+ "available_for_pickup": true,
+ "pickup_only": false,
+ "tags": [
+  "Christmas Collection",
+  "Personalized Gifts",
+  "Christmas Ornaments",
+  "Holiday Keepsakes",
+  "Stocking Stuffers"
+ ],
+ "seo_description": "Custom name Christmas sweater ornament, 3D printed and UV printed in red and gold. Christmas special: 2 personalized ornaments for $20. Made to order in Los Angeles."
+}

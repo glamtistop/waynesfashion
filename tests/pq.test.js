@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const H = require('../pq.js');
 const { normalize, buildQuoteRequest, pickupHours } = require('../api/_lib/pq');
 const snap = require('../pq-catalog.json');
-const P = id => snap.products.find(p => p.id === id);
+const ornament = require('./fixtures/ornament.json'); // seasonal product: only in the live catalog around Christmas
+const P = id => snap.products.find(p => p.id === id) || (id === ornament.id ? ornament : undefined);
 
 test('ornament bundle deals match printqueen3d.com (2 for $20, 4 for $38)', () => {
   const p = P('personalized-christmas-sweater-ornament'), st = { values: {}, addOns: new Set() };
@@ -45,9 +46,9 @@ test('card summaries match the printqueen3d.com cards', () => {
   assert.equal(H.formatPrice(39.99, 'Starting at'), 'Starting at $39.99');
 });
 
-test('snapshot: all collections incl. Christmas, absolute photo URLs, contact', () => {
-  const xmas = snap.collections.find(c => c.id === 'christmas-collection');
-  assert.ok(xmas.productIds.length >= 3);
+test('snapshot: every collection has real products, absolute photo URLs, contact', () => {
+  assert.ok(snap.collections.length >= 5 && snap.products.length >= 20);
+  assert.ok(snap.collections.every(c => c.productIds.every(id => snap.products.some(p => p.id === id))));
   assert.ok(snap.products.every(p => (p.images || []).every(u => /^https:\/\//.test(u))));
   assert.equal(snap.contact.email, 'printqueen3d@gmail.com');
   assert.ok(snap.pickup.some(l => /Los Angeles/.test(l.address)));
